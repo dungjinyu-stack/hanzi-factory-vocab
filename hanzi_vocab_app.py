@@ -11,7 +11,7 @@ import re
 import sys
 import math
 import subprocess
-from tkinter import simpledialog
+from tkinter import simpledialog, font as tkfont
 import unicodedata
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -83,18 +83,23 @@ SEED = [
 
 EXTRA_SEED = [('复判', 'fùpàn', 'Phán định lại', 'QC/QA', 'Kỹ thuật', '', '', ''), ('限度样', 'xiàndùyàng', 'Mẫu giới hạn', 'QC/QA', 'Kỹ thuật', '', '', ''), ('校准', 'jiàozhǔn', 'Hiệu chuẩn', 'QC/QA', 'Kỹ thuật', '', '', ''), ('标准光源箱', 'biāozhǔn guāngyuánxiāng', 'Tủ đèn tiêu chuẩn', 'QC/QA', 'Kỹ thuật', '', '', ''), ('纠正措施', 'jiūzhèng cuòshī', 'Biện pháp khắc phục', 'QC/QA', 'Kỹ thuật', '', '', ''), ('追溯', 'zhuīsù', 'Truy xuất nguồn gốc', 'QC/QA', 'Kỹ thuật', '', '', ''), ('检验报告', 'jiǎnyàn bàogào', 'Báo cáo kiểm nghiệm', 'QC/QA', 'Kỹ thuật', '', '', ''), ('外观检查', 'wàiguān jiǎnchá', 'Kiểm tra ngoại quan', 'QC/QA', 'Kỹ thuật', '', '', ''), ('拉力测试', 'lālì cèshì', 'Thử lực kéo', 'QC/QA', 'Kỹ thuật', '', '', ''), ('公差', 'gōngchā', 'Dung sai', 'QC/QA', 'Kỹ thuật', '', '', ''), ('针车', 'zhēnchē', 'Máy may', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('打枣', 'dǎzǎo', 'May bọ; đính bọ', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('织带', 'zhīdài', 'Dây đai dệt', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('拉链', 'lāliàn', 'Khóa kéo; dây kéo', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('缝份', 'fèngfèn', 'Chừa đường may', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('经纱', 'jīngshā', 'Sợi dọc', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('纬纱', 'wěishā', 'Sợi ngang', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('色差', 'sèchā', 'Lệch màu; chênh lệch màu', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('漏针', 'lòuzhēn', 'Thiếu mũi may', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('包边', 'bāobiān', 'Viền mép; bọc viền', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('鞋楦', 'xiéxuàn', 'Khuôn giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('鞋垫', 'xiédiàn', 'Lót giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('外底', 'wàidǐ', 'Đế ngoài', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('中底', 'zhōngdǐ', 'Đế giữa', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('刷胶', 'shuājiāo', 'Quét keo', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('溢胶', 'yìjiāo', 'Tràn keo; lem keo', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('定型', 'dìngxíng', 'Định hình', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('鞋带', 'xiédài', 'Dây giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('鞋舌', 'xiéshé', 'Lưỡi gà giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('开胶', 'kāijiāo', 'Hở keo; bong keo', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('炼钢', 'liàngāng', 'Luyện thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('连铸', 'liánzhù', 'Đúc liên tục', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('钢坯', 'gāngpī', 'Phôi thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('热轧', 'rèzhá', 'Cán nóng', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('冷轧', 'lěngzhá', 'Cán nguội', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('退火', 'tuìhuǒ', 'Ủ nhiệt', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('淬火', 'cuìhuǒ', 'Tôi thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('回火', 'huíhuǒ', 'Ram thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('屈服强度', 'qūfú qiángdù', 'Giới hạn chảy', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('抗拉强度', 'kànglā qiángdù', 'Độ bền kéo', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('加班', 'jiābān', 'Tăng ca', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('交接班', 'jiāojiēbān', 'Bàn giao ca', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('主管', 'zhǔguǎn', 'Chủ quản; quản lý', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('仓库', 'cāngkù', 'Kho hàng', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('通知', 'tōngzhī', 'Thông báo', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('确认', 'quèrèn', 'Xác nhận', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('协调', 'xiétiáo', 'Điều phối; phối hợp', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('进度', 'jìndù', 'Tiến độ', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('欠料', 'qiànliào', 'Thiếu nguyên liệu', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('停产', 'tíngchǎn', 'Ngừng sản xuất', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('高周波', 'gāozhōubō', 'Cao tần; sóng cao tần', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('熔接', 'róngjiē', 'Hàn nóng chảy', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('假贴', 'jiǎtiē', 'Dán giả; dán không chắc', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('模痕', 'móhén', 'Vết khuôn', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('褶皱', 'zhězhòu', 'Nếp nhăn', 'Chuyên ngành', 'Kỹ thuật', '', '', '')]
 
-FIELDS = ("chinese","pinyin","vietnamese","level","category","part_of_speech","example_zh","example_vi")
+HV_SEED = {'你好': 'Nhĩ hảo', '谢谢': 'Tạ tạ', '工作': 'Công tác', '学习': 'Học tập', '公司': 'Công ty', '检查': 'Kiểm tra', '问题': 'Vấn đề', '材料': 'Tài liệu', '生产': 'Sinh sản', '质量': 'Chất lượng', '设备': 'Thiết bị', '原因': 'Nguyên nhân', '改善': 'Cải thiện', '标准': 'Tiêu chuẩn', '异常': 'Dị thường', '分析': 'Phân tích', '工厂': 'Công xưởng', '车间': 'Xa gian', '生产线': 'Sinh sản tuyến', '作业员': 'Tác nghiệp viên', '工序': 'Công tự', '首件检查': 'Thủ kiện kiểm tra', '不良品': 'Bất lương phẩm', '良品': 'Lương phẩm', '返工': 'Phản công', '返修': 'Phản tu', '检验标准': 'Kiểm nghiệm tiêu chuẩn', '抽样': 'Trừu dạng', '缝纫': 'Phùng nhẫn', '跳针': 'Khiêu châm', '断线': 'Đoạn tuyến', '浮线': 'Phù tuyến', '针距': 'Châm cự', '裁剪': 'Tài tiễn', '面料': 'Diện liệu', '辅料': 'Phụ liệu', '鞋面': 'Hài diện', '鞋底': 'Hài để', '贴合': 'Thiếp hợp', '脱胶': 'Thoát giao', '压合': 'Áp hợp', '钢材': 'Cương tài', '钢板': 'Cương bản', '轧制': 'Yết chế', '焊接': 'Hàn tiếp', '氧化': 'Dưỡng hóa', '裂纹': 'Liệt văn', '毛刺': 'Mao thích', '尺寸偏差': 'Xích thốn thiên sai', '划伤': 'Hoạch thương', '压痕': 'Áp ngân', '气泡': 'Khí bào', '起皱': 'Khởi trứu', '复判': 'Phục phán', '限度样': 'Hạn độ dạng', '校准': 'Hiệu chuẩn', '标准光源箱': 'Tiêu chuẩn quang nguyên tương', '纠正措施': 'Củ chính thố thi', '追溯': 'Truy tố', '检验报告': 'Kiểm nghiệm báo cáo', '外观检查': 'Ngoại quan kiểm tra', '拉力测试': 'Lạp lực trắc thí', '公差': 'Công sai', '针车': 'Châm xa', '打枣': 'Đả táo', '织带': 'Chức đới', '拉链': 'Lạp liên', '缝份': 'Phùng phận', '经纱': 'Kinh sa', '纬纱': 'Vĩ sa', '色差': 'Sắc sai', '漏针': 'Lậu châm', '包边': 'Bao biên', '鞋楦': 'Hài huyên', '鞋垫': 'Hài điếm', '外底': 'Ngoại để', '中底': 'Trung để', '刷胶': 'Xoát giao', '溢胶': 'Dật giao', '定型': 'Định hình', '鞋带': 'Hài đới', '鞋舌': 'Hài thiệt', '开胶': 'Khai giao', '炼钢': 'Luyện cương', '连铸': 'Liên chú', '钢坯': 'Cương phôi', '热轧': 'Nhiệt yết', '冷轧': 'Lãnh yết', '退火': 'Thoái hỏa', '淬火': 'Thối hỏa', '回火': 'Hồi hỏa', '屈服强度': 'Khuất phục cường độ', '抗拉强度': 'Kháng lạp cường độ', '加班': 'Gia ban', '交接班': 'Giao tiếp ban', '主管': 'Chủ quản', '仓库': 'Thương khố', '通知': 'Thông tri', '确认': 'Xác nhận', '协调': 'Hiệp điều', '进度': 'Tiến độ', '欠料': 'Khiếm liệu', '停产': 'Đình sản', '高周波': 'Cao chu ba', '熔接': 'Dung tiếp', '假贴': 'Giả thiếp', '模痕': 'Mô ngân', '褶皱': 'Điệp trứu', '管理': 'Quản lý', '处理': 'Xử lý', '统计': 'Thống kê', '受控文件': 'Thụ khống văn kiện', '版本': 'Bản bản', '盖章': 'Cái chương', '签名': 'Thiêm danh', '复检': 'Phục kiểm', '隔离': 'Cách ly', '判定': 'Phán định', '缺陷': 'Khuyết hãm', '检验员': 'Kiểm nghiệm viên', '合格': 'Hợp cách', '不合格': 'Bất hợp cách', '报废': 'Báo phế', '抽检': 'Trừu kiểm', '全检': 'Toàn kiểm', '样品': 'Dạng phẩm', '批次': 'Phê thứ', '记录': 'Ký lục', '封口': 'Phong khẩu', '内里': 'Nội lý', '布纹': 'Bố văn', '压线': 'Áp tuyến', '线头': 'Tuyến đầu', '针孔': 'Châm khổng', '破洞': 'Phá động', '缩水': 'Súc thủy', '缩水率': 'Súc thủy suất', '裁片': 'Tài phiến', '缝口': 'Phùng khẩu', '鞋跟': 'Hài cân', '鞋头': 'Hài đầu', '鞋帮': 'Hài bang', '胶水': 'Giao thủy', '粘合': 'Niêm hợp', '硬度': 'Ngạnh độ', '厚度': 'Hậu độ', '钢卷': 'Cương quyển', '钢管': 'Cương quản', '切割': 'Thiết cát', '腐蚀': 'Hủ thực', '锈蚀': 'Tú thực', '测量': 'Trắc lượng', '扭力': 'Nữu lực', '标签': 'Tiêu thiêm', '包装': 'Bao trang', '纸箱': 'Chỉ tương', '库存': 'Khố tồn', '交货': 'Giao hóa'}
+V6_SEED = [('管理', 'guǎnlǐ', 'Quản lý; quản trị', 'QC/QA', 'Bổ sung V6', '', '', '', 'Quản lý'), ('处理', 'chǔlǐ', 'Xử lý; giải quyết', 'QC/QA', 'Bổ sung V6', '', '', '', 'Xử lý'), ('统计', 'tǒngjì', 'Thống kê', 'QC/QA', 'Bổ sung V6', '', '', '', 'Thống kê'), ('受控文件', 'shòukòng wénjiàn', 'Tài liệu được kiểm soát', 'QC/QA', 'Bổ sung V6', '', '', '', 'Thụ khống văn kiện'), ('版本', 'bǎnběn', 'Phiên bản', 'QC/QA', 'Bổ sung V6', '', '', '', 'Bản bản'), ('盖章', 'gàizhāng', 'Đóng dấu', 'Giao tiếp công xưởng', 'Bổ sung V6', '', '', '', 'Cái chương'), ('签名', 'qiānmíng', 'Ký tên', 'Giao tiếp công xưởng', 'Bổ sung V6', '', '', '', 'Thiêm danh'), ('复检', 'fùjiǎn', 'Kiểm tra lại', 'QC/QA', 'Bổ sung V6', '', '', '', 'Phục kiểm'), ('隔离', 'gélí', 'Cách ly', 'QC/QA', 'Bổ sung V6', '', '', '', 'Cách ly'), ('判定', 'pàndìng', 'Phán định; đánh giá', 'QC/QA', 'Bổ sung V6', '', '', '', 'Phán định'), ('缺陷', 'quēxiàn', 'Khuyết tật; lỗi', 'QC/QA', 'Bổ sung V6', '', '', '', 'Khuyết hãm'), ('检验员', 'jiǎnyànyuán', 'Nhân viên kiểm hàng', 'QC/QA', 'Bổ sung V6', '', '', '', 'Kiểm nghiệm viên'), ('合格', 'hégé', 'Đạt yêu cầu', 'QC/QA', 'Bổ sung V6', '', '', '', 'Hợp cách'), ('不合格', 'bù hégé', 'Không đạt yêu cầu', 'QC/QA', 'Bổ sung V6', '', '', '', 'Bất hợp cách'), ('报废', 'bàofèi', 'Báo phế; loại bỏ', 'QC/QA', 'Bổ sung V6', '', '', '', 'Báo phế'), ('抽检', 'chōujiǎn', 'Kiểm tra lấy mẫu', 'QC/QA', 'Bổ sung V6', '', '', '', 'Trừu kiểm'), ('全检', 'quánjiǎn', 'Kiểm tra toàn bộ', 'QC/QA', 'Bổ sung V6', '', '', '', 'Toàn kiểm'), ('样品', 'yàngpǐn', 'Mẫu sản phẩm', 'QC/QA', 'Bổ sung V6', '', '', '', 'Dạng phẩm'), ('批次', 'pīcì', 'Lô; đợt', 'QC/QA', 'Bổ sung V6', '', '', '', 'Phê thứ'), ('记录', 'jìlù', 'Ghi chép; hồ sơ', 'QC/QA', 'Bổ sung V6', '', '', '', 'Ký lục'), ('封口', 'fēngkǒu', 'Đóng kín miệng; hàn kín miệng', 'Chuyên ngành', 'Bổ sung V6', '', '', '', 'Phong khẩu'), ('内里', 'nèilǐ', 'Lớp lót bên trong', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Nội lý'), ('布纹', 'bùwén', 'Vân vải', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Bố văn'), ('压线', 'yāxiàn', 'May diễu; đè đường chỉ', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Áp tuyến'), ('线头', 'xiàntóu', 'Đầu chỉ thừa', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Tuyến đầu'), ('针孔', 'zhēnkǒng', 'Lỗ kim', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Châm khổng'), ('破洞', 'pòdòng', 'Lỗ thủng', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Phá động'), ('缩水', 'suōshuǐ', 'Co rút', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Súc thủy'), ('缩水率', 'suōshuǐlǜ', 'Tỷ lệ co rút', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Súc thủy suất'), ('裁片', 'cáipiàn', 'Miếng vải đã cắt', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Tài phiến'), ('缝口', 'fèngkǒu', 'Miệng đường may', 'Xưởng may', 'Bổ sung V6', '', '', '', 'Phùng khẩu'), ('鞋跟', 'xiégēn', 'Gót giày', 'Xưởng giày', 'Bổ sung V6', '', '', '', 'Hài cân'), ('鞋头', 'xiétóu', 'Mũi giày', 'Xưởng giày', 'Bổ sung V6', '', '', '', 'Hài đầu'), ('鞋帮', 'xiébāng', 'Thân giày', 'Xưởng giày', 'Bổ sung V6', '', '', '', 'Hài bang'), ('胶水', 'jiāoshuǐ', 'Keo dán', 'Xưởng giày', 'Bổ sung V6', '', '', '', 'Giao thủy'), ('粘合', 'niánhé', 'Kết dính', 'Xưởng giày', 'Bổ sung V6', '', '', '', 'Niêm hợp'), ('硬度', 'yìngdù', 'Độ cứng', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Ngạnh độ'), ('厚度', 'hòudù', 'Độ dày', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Hậu độ'), ('钢卷', 'gāngjuǎn', 'Thép cuộn', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Cương quyển'), ('钢管', 'gāngguǎn', 'Ống thép', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Cương quản'), ('切割', 'qiēgē', 'Cắt', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Thiết cát'), ('腐蚀', 'fǔshí', 'Ăn mòn', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Hủ thực'), ('锈蚀', 'xiùshí', 'Gỉ sét; ăn mòn do gỉ', 'Xưởng thép', 'Bổ sung V6', '', '', '', 'Tú thực'), ('测量', 'cèliáng', 'Đo lường', 'QC/QA', 'Bổ sung V6', '', '', '', 'Trắc lượng'), ('扭力', 'niǔlì', 'Mô men xoắn', 'QC/QA', 'Bổ sung V6', '', '', '', 'Nữu lực'), ('标签', 'biāoqiān', 'Nhãn', 'Chuyên ngành', 'Bổ sung V6', '', '', '', 'Tiêu thiêm'), ('包装', 'bāozhuāng', 'Đóng gói; bao bì', 'Chuyên ngành', 'Bổ sung V6', '', '', '', 'Bao trang'), ('纸箱', 'zhǐxiāng', 'Thùng carton', 'Chuyên ngành', 'Bổ sung V6', '', '', '', 'Chỉ tương'), ('库存', 'kùcún', 'Tồn kho', 'Giao tiếp công xưởng', 'Bổ sung V6', '', '', '', 'Khố tồn'), ('交货', 'jiāohuò', 'Giao hàng', 'Giao tiếp công xưởng', 'Bổ sung V6', '', '', '', 'Giao hóa')]
+
+FIELDS = ("chinese","pinyin","vietnamese","level","category","part_of_speech","example_zh","example_vi","han_viet")
 
 class VocabApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("汉语词汇库 V4 | Thư viện từ vựng tiếng Trung")
+        self.root.title("Ruta V6 | Học tiếng Trung mỗi ngày")
         self.root.geometry("1220x760")
-        self.root.minsize(980, 620)
+        self.root.minsize(980, 700)
         self.conn = sqlite3.connect(DB_PATH)
         self.conn.row_factory = sqlite3.Row
+        self.conn.create_function("fold",1,lambda v: unicodedata.normalize("NFC",v or "").casefold())
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.init_db()
+        self.upgrade_v6()
         self.conn.executescript("""CREATE TABLE IF NOT EXISTS custom_groups(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL);
         CREATE TABLE IF NOT EXISTS group_words(group_id INTEGER REFERENCES custom_groups(id) ON DELETE CASCADE, word_id INTEGER REFERENCES vocab(id) ON DELETE CASCADE, PRIMARY KEY(group_id,word_id));
         CREATE INDEX IF NOT EXISTS vocab_chinese_idx ON vocab(chinese);
@@ -104,10 +109,16 @@ class VocabApp:
         if not self.conn.execute("SELECT 1 FROM settings WHERE key='v4_seed'").fetchone():
             self.conn.executemany("INSERT OR IGNORE INTO vocab(chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi) SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM vocab WHERE chinese=? AND level=?)",[r+(r[0],r[3]) for r in EXTRA_SEED])
             self.conn.execute("INSERT INTO settings VALUES ('v4_seed','1')")
+        self.upgrade_v6()
         self.conn.commit()
         saved = self.conn.execute("SELECT value FROM settings WHERE key='group'").fetchone()
         self.reminder_group = tk.StringVar(value=saved[0] if saved else "Tất cả")
+        self.theme_name = tk.StringVar(value=self.get_setting("theme", "Cute Pastel"))
+        families = set(tkfont.families(root))
+        self.ui_font = next((f for f in ("Inter", "Segoe UI", "Noto Sans", "DejaVu Sans") if f in families), "TkDefaultFont")
+        self.zh_font = next((f for f in ("Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei") if f in families), self.ui_font)
         self.build_ui()
+        self.apply_theme()
         self.sync_groups()
         self.refresh()
         self.reminder_window = None
@@ -115,6 +126,14 @@ class VocabApp:
         self.current_reminder = None
         self.last_reminder_id = None
         self.reminder_after_id = self.root.after(1200, self._initial_reminder)
+
+    def upgrade_v6(self):
+        if "han_viet" not in [r[1] for r in self.conn.execute("PRAGMA table_info(vocab)")]:
+            self.conn.execute("ALTER TABLE vocab ADD COLUMN han_viet TEXT NOT NULL DEFAULT ''")
+        for word, hv in HV_SEED.items():
+            self.conn.execute("UPDATE vocab SET han_viet=? WHERE chinese=? AND TRIM(COALESCE(han_viet,''))=''", (hv,word))
+        self.conn.executemany("INSERT OR IGNORE INTO vocab(chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,han_viet) SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM vocab WHERE chinese=? AND level=?)", [r+(r[0],r[3]) for r in V6_SEED])
+        self.conn.commit()
 
     def _initial_reminder(self):
         self.reminder_after_id = None
@@ -144,85 +163,113 @@ class VocabApp:
                 VALUES (?,?,?,?,?,?,?,?)""", SEED)
         self.conn.commit()
 
+    PALETTES = {
+        "Modern Blue": ("#edf3fa", "#ffffff", "#153657", "#ffffff", "#17324d", "#52677d", "#1768bc", "#dcecff", "#d5e0ec"),
+        "Cute Pastel": ("#f8f1e8", "#fffaf4", "#f2e3d3", "#563c32", "#49352d", "#79665b", "#397e6d", "#dceee3", "#e6d9ca"),
+        "Midnight Blue": ("#101b2c", "#1c2b40", "#142238", "#e6efff", "#e8effa", "#aabbd2", "#3976cc", "#304d70", "#35465d"),
+    }
+
+    def get_setting(self, key, default):
+        r=self.conn.execute("SELECT value FROM settings WHERE key=?",(key,)).fetchone()
+        return r[0] if r else default
+
+    def apply_theme(self, *_):
+        name=self.theme_name.get()
+        if name not in self.PALETTES: name="Cute Pastel"; self.theme_name.set(name)
+        bg,card,nav,navfg,fg,muted,accent,selected,line=self.PALETTES[name]
+        self.colors=(bg,card,nav,navfg,fg,muted,accent,selected,line)
+        st=ttk.Style(self.root); st.theme_use("clam")
+        self.root.configure(bg=bg)
+        self.root.option_add("*Font", (self.ui_font, 11))
+        self.root.option_add("*TCombobox*Listbox.background", card)
+        self.root.option_add("*TCombobox*Listbox.foreground", fg)
+        self.root.option_add("*TCombobox*Listbox.selectBackground", accent)
+        self.root.option_add("*TCombobox*Listbox.selectForeground", "white")
+        st.configure(".", font=(self.ui_font,11), background=card, foreground=fg, bordercolor=line, lightcolor=line, darkcolor=line, troughcolor=bg)
+        st.configure("Page.TFrame",background=bg)
+        st.configure("Nav.TFrame",background=nav)
+        st.configure("Nav.TLabel",background=nav,foreground=navfg)
+        st.configure("Brand.TLabel",background=nav,foreground=navfg,font=(self.ui_font,27,"bold"))
+        st.configure("Title.TLabel",background=bg,foreground=fg,font=(self.ui_font,24,"bold"))
+        st.configure("Subtitle.TLabel",background=bg,foreground=muted,font=(self.ui_font,11))
+        st.configure("Section.TLabel",font=(self.ui_font,13,"bold"))
+        st.configure("Muted.TLabel",foreground=muted)
+        st.configure("TButton",padding=(10,7),background=card,foreground=fg,relief="flat")
+        st.map("TButton",background=[("active",selected)],foreground=[("disabled",muted)])
+        st.configure("Accent.TButton",background=accent,foreground="white",padding=(12,8),font=(self.ui_font,11,"bold"))
+        st.map("Accent.TButton",background=[("active",accent),("disabled",line)],foreground=[("disabled",muted)])
+        st.configure("Nav.TButton",background=nav,foreground=navfg,anchor="w",padding=(12,10),borderwidth=0)
+        st.map("Nav.TButton",background=[("active",accent)],foreground=[("active","white")])
+        st.configure("TEntry",fieldbackground=card,foreground=fg,insertcolor=fg,padding=7)
+        st.configure("TCombobox",fieldbackground=card,foreground=fg,arrowcolor=fg,padding=5)
+        st.map("TCombobox",fieldbackground=[("readonly",card)],foreground=[("readonly",fg)],selectbackground=[("readonly",card)],selectforeground=[("readonly",fg)])
+        st.configure("Treeview",background=card,fieldbackground=card,foreground=fg,rowheight=36,font=(self.zh_font,11),borderwidth=0)
+        st.configure("Treeview.Heading",background=selected,foreground=fg,font=(self.ui_font,10,"bold"),padding=8,relief="flat")
+        st.map("Treeview",background=[("selected",accent)],foreground=[("selected","white")])
+        st.configure("TLabelframe",background=card); st.configure("TLabelframe.Label",background=card,foreground=fg)
+        self.detail_text.configure(bg=card,fg=fg,insertbackground=fg,selectbackground=accent)
+        self.tree.tag_configure("even",background=card); self.tree.tag_configure("odd",background=bg)
+        for w in self.root.winfo_children():
+            if isinstance(w,tk.Toplevel): w.configure(bg=card)
+        if getattr(self,"reminder_window",None) and self.reminder_window.winfo_exists():
+            self.reminder_feedback.configure(foreground=muted)
+        self.conn.execute("INSERT OR REPLACE INTO settings VALUES ('theme',?)",(name,)); self.conn.commit()
+
+    def open_settings(self):
+        win=tk.Toplevel(self.root); win.title("Ruta · Cài đặt"); win.transient(self.root)
+        panel=ttk.Frame(win,padding=22); panel.pack(fill="both",expand=True)
+        ttk.Label(panel,text="Giao diện của bạn",style="Section.TLabel").pack(anchor="w",pady=(0,8))
+        ttk.Label(panel,text="Chọn một phong cách. Thay đổi được lưu tự động.",style="Muted.TLabel").pack(anchor="w",pady=(0,12))
+        for name,colors in self.PALETTES.items():
+            row=ttk.Frame(panel); row.pack(fill="x",pady=5)
+            sw=tk.Canvas(row,width=72,height=28,highlightthickness=0,bg=colors[0]); sw.pack(side="left",padx=(0,10))
+            for i,c in enumerate((colors[2],colors[1],colors[6])): sw.create_rectangle(i*24,0,(i+1)*24,28,fill=c,outline="")
+            ttk.Radiobutton(row,text=name,value=name,variable=self.theme_name,command=self.apply_theme).pack(side="left")
+        ttk.Button(panel,text="Xong",style="Accent.TButton",command=win.destroy).pack(anchor="e",pady=(15,0))
+
     def build_ui(self):
-        style = ttk.Style()
-        try: style.theme_use("vista")
-        except tk.TclError: pass
-        header = ttk.Frame(self.root, padding=(14,12))
-        header.pack(fill="x")
-        ttk.Label(header, text="汉语词汇库", font=("Microsoft YaHei UI", 20, "bold")).pack(side="left")
-        ttk.Label(header, text="  HSK 1–5  ·  HSK 6–9 mở rộng  ·  Từ vựng chuyên ngành", 
-                  font=("Segoe UI", 10)).pack(side="left", padx=12, pady=(8,0))
-        toolbar = ttk.Frame(self.root, padding=(14,0,14,10))
-        toolbar.pack(fill="x")
-        ttk.Label(toolbar, text="Tìm kiếm").pack(side="left")
-        self.search_var = tk.StringVar()
-        search = ttk.Entry(toolbar, textvariable=self.search_var, width=34)
-        search.pack(side="left", padx=(6,12))
-        search.bind("<KeyRelease>", lambda e: self.refresh())
-        ttk.Label(toolbar, text="Cấp độ").pack(side="left")
-        self.level_var = tk.StringVar(value="Tất cả")
-        levels = ["Tất cả","HSK1","HSK2","HSK3","HSK4","HSK5","HSK6","HSK7","HSK8","HSK9","Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép"]
-        level_box = self.level_box = ttk.Combobox(toolbar, textvariable=self.level_var, values=levels, state="readonly", width=14)
-        level_box.pack(side="left", padx=6)
-        level_box.bind("<<ComboboxSelected>>", lambda e: self.refresh())
-        ttk.Label(toolbar, text="Nhóm").pack(side="left", padx=(8,0))
-        self.category_var = tk.StringVar(value="Tất cả")
-        categories = ["Tất cả","Giao tiếp","Công việc","Nhà xưởng","Sản xuất","Quy trình","Máy móc","Vật liệu","May","Lỗi may","Bộ phận giày","Lỗi giày","Lỗi vật liệu","Chất lượng","Kiểm hàng"]
-        cat_box = ttk.Combobox(toolbar, textvariable=self.category_var, values=categories, state="readonly", width=16)
-        cat_box.pack(side="left", padx=6)
-        cat_box.bind("<<ComboboxSelected>>", lambda e: self.refresh())
-        ttk.Button(toolbar, text="＋ Thêm từ", command=self.add_word).pack(side="right", padx=4)
-        ttk.Button(toolbar, text="Tắt nhắc từ", command=self.stop_reminder).pack(side="right", padx=4)
-        ttk.Button(toolbar, text="Bật nhắc từ", command=self.start_reminder).pack(side="right", padx=4)
-        ttk.Button(toolbar, text="Xuất CSV", command=self.export_csv).pack(side="right", padx=4)
-        ttk.Button(toolbar, text="Nhập CSV", command=self.import_csv).pack(side="right", padx=4)
-
-        study = ttk.Frame(self.root, padding=(14,0,14,8))
-        study.pack(fill="x")
-        ttk.Label(study, text="Nhóm nhắc nhớ:").pack(side="left")
-        group = self.main_group_box = ttk.Combobox(study, textvariable=self.reminder_group, values=levels, state="readonly", width=15)
-        group.pack(side="left", padx=6)
-        group.bind("<<ComboboxSelected>>", self.change_group)
-        self.study_stats = ttk.Label(study)
-        self.study_stats.pack(side="left", padx=12)
-        self.update_stats()
-        custom = ttk.Frame(self.root,padding=(14,0,14,8)); custom.pack(fill="x")
-        ttk.Button(custom,text="＋ Tạo nhóm riêng",command=self.create_group).pack(side="left",padx=3)
-        ttk.Button(custom,text="Thêm từ vào nhóm",command=self.add_to_group).pack(side="left",padx=3)
-        ttk.Button(custom,text="Bỏ từ khỏi nhóm",command=self.remove_from_group).pack(side="left",padx=3)
-        ttk.Button(custom,text="Quản lý nhóm",command=self.manage_groups).pack(side="left",padx=3)
-        ttk.Button(custom,text="🔊 Phát âm",command=self.speak_selected).pack(side="left",padx=3)
-        main = ttk.Frame(self.root, padding=(14,0,14,10))
-        main.pack(fill="both", expand=True)
-        columns = ("chinese","pinyin","vietnamese","level","category")
-        self.tree = ttk.Treeview(main, columns=columns, show="headings", selectmode="browse")
-        headings = {"chinese":"简体中文","pinyin":"Pinyin","vietnamese":"Tiếng Việt","level":"Cấp độ","category":"Chuyên mục"}
-        widths = {"chinese":150,"pinyin":150,"vietnamese":330,"level":110,"category":170}
-        for col in columns:
-            self.tree.heading(col, text=headings[col])
-            self.tree.column(col, width=widths[col], anchor="w")
-        yscroll = ttk.Scrollbar(main, orient="vertical", command=self.tree.yview)
-        xscroll = ttk.Scrollbar(main, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
-        self.tree.grid(row=0,column=0,sticky="nsew")
-        yscroll.grid(row=0,column=1,sticky="ns")
-        xscroll.grid(row=1,column=0,sticky="ew")
-        main.rowconfigure(0,weight=1); main.columnconfigure(0,weight=1)
-        self.tree.bind("<<TreeviewSelect>>", self.show_detail)
-        self.tree.bind("<Double-1>", lambda e: self.edit_selected())
-
-        detail = ttk.LabelFrame(self.root, text="Chi tiết từ vựng", padding=10)
-        detail.pack(fill="x", padx=14, pady=(0,12))
-        self.detail_text = tk.Text(detail, height=6, wrap="word", font=("Segoe UI", 10), relief="flat")
-        self.detail_text.pack(fill="x")
-        self.detail_text.configure(state="disabled")
-        actions = ttk.Frame(self.root, padding=(14,0,14,12))
-        actions.pack(fill="x")
-        self.status = ttk.Label(actions, text="Nhắc từ tự động: bật khi mở ứng dụng · trả lời đúng sẽ nghỉ 1 phút")
-        self.status.pack(side="left")
-        ttk.Button(actions, text="Sửa từ đang chọn", command=self.edit_selected).pack(side="right", padx=4)
-        ttk.Button(actions, text="Xóa từ đang chọn", command=self.delete_selected).pack(side="right", padx=4)
+        nav=ttk.Frame(self.root,style="Nav.TFrame",padding=(15,20),width=205); nav.pack(side="left",fill="y"); nav.pack_propagate(False)
+        ttk.Label(nav,text="Ruta",style="Brand.TLabel").pack(anchor="w",padx=10)
+        ttk.Label(nav,text="Học mỗi ngày",style="Nav.TLabel").pack(anchor="w",padx=10,pady=(0,25))
+        def browse(): self.level_var.set("Tất cả"); self.category_var.set("Tất cả"); self.refresh(); search.focus_set()
+        for label,cmd in [("Từ điển",browse),("Thêm từ mới",self.add_word),("Tạo nhóm riêng",self.create_group),("Quản lý nhóm",self.manage_groups),("Nhập dữ liệu CSV",self.import_csv),("Xuất dữ liệu CSV",self.export_csv)]:
+            ttk.Button(nav,text=label,style="Nav.TButton",command=cmd).pack(fill="x",pady=3)
+        ttk.Button(nav,text="Cài đặt giao diện",style="Nav.TButton",command=self.open_settings).pack(side="bottom",fill="x",pady=5)
+        ttk.Label(nav,text="RUTA  /  V6",style="Nav.TLabel").pack(side="bottom",anchor="w",padx=10)
+        page=ttk.Frame(self.root,style="Page.TFrame",padding=18); page.pack(side="left",fill="both",expand=True)
+        ttk.Label(page,text="Thư viện từ vựng",style="Title.TLabel").pack(anchor="w")
+        ttk.Label(page,text="Tra cứu, tạo nhóm và ghi nhớ tiếng Trung theo cách của bạn.",style="Subtitle.TLabel").pack(anchor="w",pady=(3,14))
+        study=ttk.Frame(page,padding=12); study.pack(fill="x",pady=(0,12))
+        ttk.Label(study,text="Ruta Mini",style="Section.TLabel").grid(row=0,column=0,sticky="w")
+        self.main_group_box=ttk.Combobox(study,textvariable=self.reminder_group,state="readonly",width=17); self.main_group_box.grid(row=0,column=1,padx=8)
+        self.main_group_box.bind("<<ComboboxSelected>>",self.change_group)
+        ttk.Button(study,text="Bật nhắc từ",style="Accent.TButton",command=self.start_reminder).grid(row=0,column=2,padx=3)
+        ttk.Button(study,text="Tắt",command=self.stop_reminder).grid(row=0,column=3,padx=3)
+        self.study_stats=ttk.Label(study,style="Muted.TLabel"); self.study_stats.grid(row=1,column=0,columnspan=4,sticky="w",pady=(9,0)); self.update_stats()
+        toolbar=ttk.Frame(page,padding=10); toolbar.pack(fill="x")
+        self.search_var=tk.StringVar(); self.level_var=tk.StringVar(value="Tất cả"); self.category_var=tk.StringVar(value="Tất cả")
+        ttk.Label(toolbar,text="Tìm từ").grid(row=0,column=0,sticky="w")
+        ttk.Label(toolbar,text="Nhóm từ").grid(row=0,column=1,sticky="w",padx=6)
+        ttk.Label(toolbar,text="Chuyên mục").grid(row=0,column=2,sticky="w",padx=6)
+        search=ttk.Entry(toolbar,textvariable=self.search_var); search.grid(row=1,column=0,sticky="ew",pady=5); search.bind("<KeyRelease>",lambda e:self.refresh())
+        self.level_box=ttk.Combobox(toolbar,textvariable=self.level_var,state="readonly",width=16); self.level_box.grid(row=1,column=1,padx=6); self.level_box.bind("<<ComboboxSelected>>",lambda e:self.refresh())
+        cats=["Tất cả"]+[r[0] for r in self.conn.execute("SELECT DISTINCT category FROM vocab ORDER BY category")]
+        cat=ttk.Combobox(toolbar,textvariable=self.category_var,values=cats,state="readonly",width=15); cat.grid(row=1,column=2,padx=6); cat.bind("<<ComboboxSelected>>",lambda e:self.refresh()); toolbar.columnconfigure(0,weight=1)
+        main=ttk.Frame(page,padding=(10,0,10,8)); main.pack(fill="both",expand=True)
+        cols=("chinese","pinyin","han_viet","vietnamese","level","category")
+        self.tree=ttk.Treeview(main,columns=cols,show="headings",selectmode="browse")
+        for col,label,width in zip(cols,("简体中文","Pinyin","Hán Việt","Tiếng Việt","Cấp độ","Chuyên mục"),(100,110,130,210,85,110)):
+            self.tree.heading(col,text=label); self.tree.column(col,width=width,minwidth=65,anchor="w")
+        ys=ttk.Scrollbar(main,orient="vertical",command=self.tree.yview); xs=ttk.Scrollbar(main,orient="horizontal",command=self.tree.xview)
+        self.tree.configure(yscrollcommand=ys.set,xscrollcommand=xs.set); self.tree.grid(row=0,column=0,sticky="nsew"); ys.grid(row=0,column=1,sticky="ns"); xs.grid(row=1,column=0,sticky="ew"); main.rowconfigure(0,weight=1); main.columnconfigure(0,weight=1)
+        self.tree.bind("<<TreeviewSelect>>",self.show_detail); self.tree.bind("<Double-1>",lambda e:self.edit_selected())
+        detail=ttk.Frame(page,padding=12); detail.pack(fill="x",pady=(10,0))
+        ttk.Label(detail,text="Chi tiết từ vựng",style="Section.TLabel").pack(anchor="w")
+        self.detail_text=tk.Text(detail,height=7,wrap="word",font=(self.zh_font,11),relief="flat",highlightthickness=0); self.detail_text.pack(fill="x",pady=5); self.detail_text.configure(state="disabled")
+        actions=ttk.Frame(detail); actions.pack(fill="x")
+        for label,cmd in [("Phát âm",self.speak_selected),("+ Thêm vào nhóm",self.add_to_group),("Bỏ khỏi nhóm",self.remove_from_group),("Sửa",self.edit_selected),("Xóa",self.delete_selected)]:
+            ttk.Button(actions,text=label,command=cmd).pack(side="left",padx=(0,4))
+        self.status=ttk.Label(page,style="Subtitle.TLabel"); self.status.pack(anchor="w",pady=(7,0))
 
     def group_options(self):
         return ["Tất cả"]+[f"HSK{i}" for i in range(1,10)]+["HSK7–9","Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép","QC/QA","Giao tiếp công xưởng"]+["Riêng: "+r[0] for r in self.conn.execute("SELECT name FROM custom_groups ORDER BY name")]
@@ -307,8 +354,8 @@ class VocabApp:
         sql = "SELECT * FROM vocab WHERE 1=1"
         args = []
         if q:
-            sql += " AND (chinese LIKE ? OR pinyin LIKE ? OR vietnamese LIKE ? OR example_zh LIKE ? OR example_vi LIKE ?)"
-            args += [f"%{q}%"]*5
+            sql += " AND (chinese LIKE ? OR pinyin LIKE ? OR vietnamese LIKE ? OR example_zh LIKE ? OR example_vi LIKE ? OR fold(han_viet) LIKE ?)"
+            args += [f"%{q}%"]*5+[f"%{q.casefold()}%"]
         if level != "Tất cả":
             if level.startswith("Riêng: "):
                 sql += " AND id IN (SELECT word_id FROM group_words JOIN custom_groups ON custom_groups.id=group_id WHERE name=?)"; args.append(level[7:])
@@ -323,16 +370,17 @@ class VocabApp:
         if cat != "Tất cả":
             sql += " AND category=?"; args.append(cat)
         sql += " ORDER BY CASE WHEN level LIKE 'HSK%' THEN 0 ELSE 1 END, level, chinese"
-        rows = self.conn.execute(sql,args).fetchall()
-        for r in rows:
-            self.tree.insert("", "end", iid=str(r["id"]), values=(r["chinese"],r["pinyin"],r["vietnamese"],r["level"],r["category"]))
-        self.status.config(text=f"{len(rows)} từ vựng đang hiển thị  ·  Tổng cộng {self.conn.execute('SELECT COUNT(*) FROM vocab').fetchone()[0]} từ")
+        total = self.conn.execute("SELECT COUNT(*) FROM ("+sql+")",args).fetchone()[0]
+        rows = self.conn.execute(sql+" LIMIT 1000",args).fetchall()
+        for idx,r in enumerate(rows):
+            self.tree.insert("", "end", iid=str(r["id"]), tags=("odd" if idx%2 else "even",), values=(r["chinese"],r["pinyin"],r["han_viet"],r["vietnamese"],r["level"],r["category"]))
+        self.status.config(text=f"{len(rows)}/{total} từ phù hợp  ·  Tổng cộng {self.conn.execute('SELECT COUNT(*) FROM vocab').fetchone()[0]} từ")
 
     def show_detail(self, _=None):
         sel = self.tree.selection()
         if not sel: return
         r = self.conn.execute("SELECT * FROM vocab WHERE id=?", (sel[0],)).fetchone()
-        text = (f"{r['chinese']}  |  {r['pinyin']}\\nNghĩa: {r['vietnamese']}\\n"
+        text = (f"{r['chinese']}  |  {r['pinyin']}\\nHán Việt: {r['han_viet'] or '—'}\nNghĩa: {r['vietnamese']}\\n"
                 f"Cấp độ: {r['level']}  |  Nhóm: {r['category']}  |  Từ loại: {r['part_of_speech']}\\n"
                 f"Ví dụ: {r['example_zh']}\\nDịch: {r['example_vi']}\\n"
                 f"Ghi chú: {r['notes'] or '—'}")
@@ -352,7 +400,7 @@ class VocabApp:
         win.transient(self.root); win.grab_set(); win.resizable(True, False)
         frame = ttk.Frame(win,padding=14); frame.pack(fill="both",expand=True)
         labels = [
-            ("chinese","Chữ giản thể *"),("pinyin","Pinyin *"),("vietnamese","Nghĩa tiếng Việt *"),
+            ("chinese","Chữ giản thể *"),("pinyin","Pinyin *"),("vietnamese","Nghĩa tiếng Việt *"),("han_viet","Âm Hán Việt"),
             ("level","Cấp độ"),("category","Chuyên mục"),("part_of_speech","Từ loại"),
             ("example_zh","Ví dụ tiếng Trung"),("example_vi","Dịch ví dụ"),("notes","Ghi chú")
         ]
@@ -377,10 +425,10 @@ class VocabApp:
                 messagebox.showwarning("Thiếu dữ liệu","Cần nhập chữ Trung, pinyin và nghĩa tiếng Việt.",parent=win); return
             try:
                 if row:
-                    self.conn.execute("""UPDATE vocab SET chinese=?,pinyin=?,vietnamese=?,level=?,category=?,part_of_speech=?,example_zh=?,example_vi=?,notes=? WHERE id=?""",
+                    self.conn.execute("""UPDATE vocab SET chinese=?,pinyin=?,vietnamese=?,level=?,category=?,part_of_speech=?,example_zh=?,example_vi=?,han_viet=?,notes=? WHERE id=?""",
                         tuple(data[k] for k in FIELDS)+ (data["notes"],row["id"]))
                 else:
-                    self.conn.execute("""INSERT INTO vocab (chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,notes) VALUES (?,?,?,?,?,?,?,?,?)""",
+                    self.conn.execute("""INSERT INTO vocab (chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,han_viet,notes) VALUES (?,?,?,?,?,?,?,?,?,?)""",
                         tuple(data[k] for k in FIELDS)+(data["notes"],))
                 self.conn.commit(); win.destroy(); self.refresh()
             except sqlite3.IntegrityError:
@@ -407,8 +455,8 @@ class VocabApp:
     def export_csv(self):
         path=filedialog.asksaveasfilename(defaultextension=".csv",filetypes=[("CSV UTF-8","*.csv")],initialfile="tu_vung_tieng_trung.csv")
         if not path:return
-        rows=self.conn.execute("SELECT chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,notes FROM vocab ORDER BY id").fetchall()
-        headers=["chinese","pinyin","vietnamese","level","category","part_of_speech","example_zh","example_vi","notes"]
+        rows=self.conn.execute("SELECT chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,han_viet,notes FROM vocab ORDER BY id").fetchall()
+        headers=["chinese","pinyin","vietnamese","level","category","part_of_speech","example_zh","example_vi","han_viet","notes"]
         with open(path,"w",newline="",encoding="utf-8-sig") as f:
             w=csv.writer(f); w.writerow(headers)
             for r in rows:w.writerow([r[h] for h in headers])
@@ -425,13 +473,14 @@ class VocabApp:
                 if not required.issubset(set(reader.fieldnames or [])):
                     raise ValueError("CSV cần ít nhất hai cột: chinese và vietnamese.")
                 for item in reader:
-                    vals=[item.get(k,"").strip() for k in FIELDS]
+                    vals=[(item.get(k) or "").strip() for k in FIELDS]
                     if not vals[0] or not vals[2]: skipped+=1; continue
+                    if not vals[8]: vals[8]=HV_SEED.get(vals[0], "")
                     vals[3]=vals[3] or "Chuyên ngành"; vals[4]=vals[4] or "Khác"
                     if self.conn.execute("SELECT 1 FROM vocab WHERE chinese=? AND pinyin=? AND vietnamese=?",tuple(vals[:3])).fetchone(): skipped+=1; continue
                     try:
-                        self.conn.execute("""INSERT INTO vocab (chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,notes) VALUES (?,?,?,?,?,?,?,?,?)""",
-                            tuple(vals)+(item.get("notes","").strip(),))
+                        self.conn.execute("""INSERT INTO vocab (chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,han_viet,notes) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                            tuple(vals)+((item.get("notes") or "").strip(),))
                         added+=1
                     except sqlite3.IntegrityError: skipped+=1
             self.conn.commit(); self.refresh()
@@ -464,7 +513,7 @@ class VocabApp:
             self.root.after_cancel(self.reminder_after_id)
             self.reminder_after_id = None
         win = self.reminder_window = tk.Toplevel(self.root)
-        win.title("Nhắc từ")
+        win.title("Ruta Mini")
         win.resizable(False, False)
         win.attributes("-topmost", True)
         win.protocol("WM_DELETE_WINDOW", self.stop_reminder)
@@ -474,18 +523,18 @@ class VocabApp:
         group = self.popup_group_box = ttk.Combobox(top, textvariable=self.reminder_group, values=self.group_options(), state="readonly", width=13)
         group.pack(side="left"); group.bind("<<ComboboxSelected>>", self.change_group)
         ttk.Button(top, text="Tắt", width=5, command=self.stop_reminder).pack(side="right")
-        self.reminder_prompt = ttk.Label(outer, font=("Microsoft YaHei UI", 15, "bold"), wraplength=260, justify="center", anchor="center")
+        self.reminder_prompt = ttk.Label(outer, font=(self.zh_font, 19, "bold"), wraplength=260, justify="center", anchor="center")
         self.reminder_prompt.pack(fill="x", pady=(4,0))
-        self.reminder_hint = ttk.Label(outer, font=("Segoe UI", 9), wraplength=260, justify="center", anchor="center")
+        self.reminder_hint = ttk.Label(outer, font=(self.ui_font, 10), wraplength=260, justify="center", anchor="center")
         self.reminder_hint.pack(fill="x")
         answer_row = ttk.Frame(outer); answer_row.pack(fill="x", pady=4)
         self.reminder_answer = tk.StringVar()
         self.reminder_entry = ttk.Entry(answer_row, textvariable=self.reminder_answer, width=15)
         self.reminder_entry.pack(side="left", fill="x", expand=True, padx=(0,4))
         self.reminder_entry.bind("<Return>", lambda _e: self.check_reminder_answer())
-        self.answer_button = ttk.Button(answer_row, text="OK", width=4, command=self.check_reminder_answer)
+        self.answer_button = ttk.Button(answer_row, text="OK", width=4, style="Accent.TButton", command=self.check_reminder_answer)
         self.answer_button.pack(side="right")
-        self.reminder_feedback = ttk.Label(outer, font=("Segoe UI",9), wraplength=260)
+        self.reminder_feedback = ttk.Label(outer, font=(self.ui_font,10), wraplength=260)
         self.reminder_feedback.pack(fill="x")
         self.fireworks = tk.Canvas(win, bg="#10243b", highlightthickness=0)
         self.show_random_reminder()
@@ -520,7 +569,7 @@ class VocabApp:
             else:
                 self.reminder_prompt.config(text=row["vietnamese"])
                 self.reminder_hint.config(text="Nhập tiếng Trung giản thể")
-            self.reminder_feedback.config(text="Enter để trả lời", foreground="#555555")
+            self.reminder_feedback.config(text="Enter để trả lời", foreground=self.colors[5])
         win = self.reminder_window
         win.update_idletasks()
         h = max(145, win.winfo_reqheight())
