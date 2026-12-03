@@ -101,7 +101,6 @@ class VocabApp:
         self.conn.create_function("fold",1,lambda v: unicodedata.normalize("NFC",v or "").casefold())
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.init_db()
-        self.upgrade_v6()
         self.conn.executescript("""CREATE TABLE IF NOT EXISTS custom_groups(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL);
         CREATE TABLE IF NOT EXISTS group_words(group_id INTEGER REFERENCES custom_groups(id) ON DELETE CASCADE, word_id INTEGER REFERENCES vocab(id) ON DELETE CASCADE, PRIMARY KEY(group_id,word_id));
         CREATE INDEX IF NOT EXISTS vocab_chinese_idx ON vocab(chinese);
