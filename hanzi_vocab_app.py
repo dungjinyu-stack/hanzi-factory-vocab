@@ -9,6 +9,8 @@ import sqlite3
 import random
 import re
 import sys
+import math
+import unicodedata
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from pathlib import Path
@@ -88,13 +90,22 @@ class VocabApp:
         self.conn = sqlite3.connect(DB_PATH)
         self.conn.row_factory = sqlite3.Row
         self.init_db()
+        self.conn.execute("CREATE TABLE IF NOT EXISTS learning (word_id INTEGER PRIMARY KEY, correct INTEGER DEFAULT 0, wrong INTEGER DEFAULT 0, streak INTEGER DEFAULT 0)")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+        self.conn.commit()
+        saved = self.conn.execute("SELECT value FROM settings WHERE key='group'").fetchone()
+        self.reminder_group = tk.StringVar(value=saved[0] if saved else "Tất cả")
         self.build_ui()
         self.refresh()
         self.reminder_window = None
         self.reminder_after_id = None
         self.current_reminder = None
         self.last_reminder_id = None
-        self.root.after(1200, self.start_reminder)
+        self.reminder_after_id = self.root.after(1200, self._initial_reminder)
+
+    def _initial_reminder(self):
+        self.reminder_after_id = None
+        self.start_reminder()
 
     def init_db(self):
         self.conn.execute("""
@@ -154,6 +165,15 @@ class VocabApp:
         ttk.Button(toolbar, text="Xuất CSV", command=self.export_csv).pack(side="right", padx=4)
         ttk.Button(toolbar, text="Nhập CSV", command=self.import_csv).pack(side="right", padx=4)
 
+        study = ttk.Frame(self.root, padding=(14,0,14,8))
+        study.pack(fill="x")
+        ttk.Label(study, text="Nhóm nhắc nhớ:").pack(side="left")
+        group = ttk.Combobox(study, textvariable=self.reminder_group, values=levels, state="readonly", width=15)
+        group.pack(side="left", padx=6)
+        group.bind("<<ComboboxSelected>>", self.change_group)
+        self.study_stats = ttk.Label(study)
+        self.study_stats.pack(side="left", padx=12)
+        self.update_stats()
         main = ttk.Frame(self.root, padding=(14,0,14,10))
         main.pack(fill="both", expand=True)
         columns = ("chinese","pinyin","vietnamese","level","category")
@@ -283,7 +303,7 @@ class VocabApp:
         ident=self.selected_id()
         if ident is None:return
         if messagebox.askyesno("Xác nhận","Bạn chắc chắn muốn xóa từ này?"):
-            self.conn.execute("DELETE FROM vocab WHERE id=?",(ident,)); self.conn.commit(); self.refresh()
+            self.conn.execute("DELETE FROM learning WHERE word_id=?",(ident,)); self.conn.execute("DELETE FROM vocab WHERE id=?",(ident,)); self.conn.commit(); self.refresh()
             self.detail_text.configure(state="normal"); self.detail_text.delete("1.0","end"); self.detail_text.configure(state="disabled")
 
     def export_csv(self):
@@ -322,115 +342,134 @@ class VocabApp:
     @staticmethod
     def normalize_answer(value):
         """Normalize answers without removing Vietnamese tone marks."""
-        value = (value or "").strip().casefold()
+        value = unicodedata.normalize("NFC", value or "").strip().casefold()
         value = re.sub(r"[\s\u3000]+", "", value)
         value = re.sub(r"[，。！？、,.!?;；:：'\"“”‘’（）()\[\]{}]", "", value)
         return value
 
+    def update_stats(self):
+        r = self.conn.execute("SELECT COALESCE(SUM(correct),0), COALESCE(SUM(wrong),0), COALESCE(SUM(CASE WHEN streak>=3 THEN 1 ELSE 0 END),0) FROM learning JOIN vocab ON vocab.id=learning.word_id").fetchone()
+        self.study_stats.config(text=f"Đúng: {r[0]}  |  Sai: {r[1]}  |  Từ đúng 3 lượt liên tiếp: {r[2]}")
+
+    def change_group(self, _=None):
+        self.conn.execute("INSERT OR REPLACE INTO settings VALUES ('group',?)", (self.reminder_group.get(),))
+        self.conn.commit()
+        if self.reminder_window and self.reminder_window.winfo_exists() and self.reminder_after_id is None:
+            self.show_random_reminder()
+
     def start_reminder(self):
         if self.reminder_window and self.reminder_window.winfo_exists():
-            if self.reminder_after_id:
-                self.root.after_cancel(self.reminder_after_id)
-                self.reminder_after_id = None
-            self.reminder_entry.configure(state="normal")
-            self.show_random_reminder()
             return
-        self.reminder_window = tk.Toplevel(self.root)
-        win = self.reminder_window
-        win.title("Nhắc từ vựng tiếng Trung")
-        win.geometry("390x220")
+        if self.reminder_after_id:
+            self.root.after_cancel(self.reminder_after_id)
+            self.reminder_after_id = None
+        win = self.reminder_window = tk.Toplevel(self.root)
+        win.title("Nhắc từ")
         win.resizable(False, False)
         win.attributes("-topmost", True)
-        sw, sh = win.winfo_screenwidth(), win.winfo_screenheight()
-        win.geometry(f"390x220+{max(0, sw-410)}+{max(0, sh-290)}")
         win.protocol("WM_DELETE_WINDOW", self.stop_reminder)
-
-        outer = ttk.Frame(win, padding=12)
+        outer = ttk.Frame(win, padding=7)
         outer.pack(fill="both", expand=True)
-        top = ttk.Frame(outer)
-        top.pack(fill="x")
-        ttk.Label(top, text="NHẮC NHỚ TỪ VỰNG", font=("Segoe UI", 9, "bold")).pack(side="left")
-        ttk.Button(top, text="Tạm tắt", command=self.stop_reminder).pack(side="right")
-        self.reminder_prompt = ttk.Label(outer, text="Đang tải từ vựng...", font=("Microsoft YaHei UI", 17, "bold"),
-                                         wraplength=350, justify="center", anchor="center")
-        self.reminder_prompt.pack(fill="both", expand=True, pady=(8, 2))
-        self.reminder_hint = ttk.Label(outer, text="", font=("Segoe UI", 9), foreground="#555555")
+        top = ttk.Frame(outer); top.pack(fill="x")
+        group = ttk.Combobox(top, textvariable=self.reminder_group, values=["Tất cả"]+[f"HSK{i}" for i in range(1,10)]+["Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép"], state="readonly", width=13)
+        group.pack(side="left"); group.bind("<<ComboboxSelected>>", self.change_group)
+        ttk.Button(top, text="Tắt", width=5, command=self.stop_reminder).pack(side="right")
+        self.reminder_prompt = ttk.Label(outer, font=("Microsoft YaHei UI", 15, "bold"), wraplength=260, justify="center", anchor="center")
+        self.reminder_prompt.pack(fill="x", pady=(4,0))
+        self.reminder_hint = ttk.Label(outer, font=("Segoe UI", 9), wraplength=260, justify="center", anchor="center")
         self.reminder_hint.pack(fill="x")
-        answer_row = ttk.Frame(outer)
-        answer_row.pack(fill="x", pady=(8, 4))
+        answer_row = ttk.Frame(outer); answer_row.pack(fill="x", pady=4)
         self.reminder_answer = tk.StringVar()
-        self.reminder_entry = ttk.Entry(answer_row, textvariable=self.reminder_answer, font=("Segoe UI", 11))
-        self.reminder_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.reminder_entry = ttk.Entry(answer_row, textvariable=self.reminder_answer, width=15)
+        self.reminder_entry.pack(side="left", fill="x", expand=True, padx=(0,4))
         self.reminder_entry.bind("<Return>", lambda _e: self.check_reminder_answer())
-        ttk.Button(answer_row, text="Trả lời", command=self.check_reminder_answer).pack(side="right")
-        self.reminder_feedback = ttk.Label(outer, text="Nhập đáp án rồi nhấn Enter.", font=("Segoe UI", 9))
+        self.answer_button = ttk.Button(answer_row, text="OK", width=4, command=self.check_reminder_answer)
+        self.answer_button.pack(side="right")
+        self.reminder_feedback = ttk.Label(outer, font=("Segoe UI",9), wraplength=260)
         self.reminder_feedback.pack(fill="x")
+        self.fireworks = tk.Canvas(win, bg="#10243b", highlightthickness=0)
         self.show_random_reminder()
 
     def show_random_reminder(self):
-        if not self.reminder_window or not self.reminder_window.winfo_exists():
-            return
-        rows = self.conn.execute("SELECT id,chinese,pinyin,vietnamese FROM vocab WHERE TRIM(chinese)<>'' AND TRIM(vietnamese)<>''").fetchall()
-        if not rows:
-            self.reminder_prompt.config(text="Chưa có từ vựng")
-            self.reminder_hint.config(text="Hãy thêm từ hoặc nhập dữ liệu CSV.")
-            return
-        choices = [r for r in rows if r["id"] != self.last_reminder_id] or rows
-        row = random.choice(choices)
-        self.current_reminder = row
-        self.last_reminder_id = row["id"]
-        # Randomly test both directions: Chinese -> Vietnamese, or Vietnamese -> Chinese.
-        self.reminder_direction = random.choice(("zh_to_vi", "vi_to_zh"))
-        if self.reminder_direction == "zh_to_vi":
-            self.reminder_prompt.config(text=row["chinese"])
-            self.reminder_hint.config(text=f"Pinyin: {row['pinyin']}   |   Hãy nhập nghĩa tiếng Việt")
-        else:
-            self.reminder_prompt.config(text=row["vietnamese"])
-            self.reminder_hint.config(text="Hãy nhập từ tiếng Trung giản thể")
+        if not self.reminder_window or not self.reminder_window.winfo_exists(): return
+        sql = "SELECT vocab.*, COALESCE(learning.streak,0) AS streak, COALESCE(learning.wrong,0) AS wrong FROM vocab LEFT JOIN learning ON vocab.id=learning.word_id WHERE TRIM(chinese)<>'' AND TRIM(vietnamese)<>''"
+        group = self.reminder_group.get()
+        args = ()
+        if group != "Tất cả": sql += " AND level=?"; args = (group,)
+        rows = self.conn.execute(sql,args).fetchall()
+        self.current_reminder = None
         self.reminder_answer.set("")
-        self.reminder_feedback.config(text="Nhập đáp án rồi nhấn Enter.", foreground="#555555")
-        self.reminder_window.deiconify()
-        self.reminder_window.lift()
-        self.reminder_window.attributes("-topmost", True)
-        self.reminder_entry.focus_set()
+        self.reminder_entry.configure(state="normal" if rows else "disabled")
+        self.answer_button.configure(state="normal" if rows else "disabled")
+        if not rows:
+            self.reminder_prompt.config(text="Nhóm chưa có từ")
+            self.reminder_hint.config(text="Chọn nhóm khác hoặc thêm từ.")
+            self.reminder_feedback.config(text="")
+        else:
+            choices = [r for r in rows if r["id"] != self.last_reminder_id] or rows
+            row = random.choices(choices, weights=[(4 if r["streak"]<3 else 1)+min(r["wrong"],5) for r in choices])[0]
+            self.current_reminder = row
+            self.last_reminder_id = row["id"]
+            self.reminder_direction = random.choice(("zh_to_vi", "vi_to_zh")) if row["pinyin"].strip() else "vi_to_zh"
+            if self.reminder_direction == "zh_to_vi":
+                self.reminder_prompt.config(text=row["chinese"])
+                self.reminder_hint.config(text=row["pinyin"]+" · Nhập tiếng Việt")
+            else:
+                self.reminder_prompt.config(text=row["vietnamese"])
+                self.reminder_hint.config(text="Nhập tiếng Trung giản thể")
+            self.reminder_feedback.config(text="Enter để trả lời", foreground="#555555")
+        win = self.reminder_window
+        win.update_idletasks()
+        h = max(145, win.winfo_reqheight())
+        win.geometry(f"280x{h}+{max(0,win.winfo_screenwidth()-295)}+{max(0,win.winfo_screenheight()-h-85)}")
+        win.deiconify(); win.lift()
 
     def check_reminder_answer(self):
-        if not self.current_reminder:
-            return
+        if not self.current_reminder or self.reminder_after_id is not None: return
         row = self.current_reminder
         typed = self.normalize_answer(self.reminder_answer.get())
-        if not typed:
-            self.reminder_feedback.config(text="Bạn chưa nhập đáp án.", foreground="#b45309")
-            return
-        if self.reminder_direction == "zh_to_vi":
-            # Vietnamese meanings may contain multiple accepted equivalents separated by semicolons.
-            accepted = [self.normalize_answer(x) for x in re.split(r"[;；]", row["vietnamese"] or "")]
-        else:
-            accepted = [self.normalize_answer(row["chinese"])]
-        if typed in accepted:
-            self.reminder_feedback.config(text="✓ Chính xác! Nghỉ 1 phút nhé.", foreground="#16803c")
+        if not typed: return
+        accepted = [self.normalize_answer(x) for x in re.split(r"[;；]",row["vietnamese"])] if self.reminder_direction == "zh_to_vi" else [self.normalize_answer(row["chinese"])]
+        correct = typed in accepted
+        if self.conn.execute("SELECT 1 FROM vocab WHERE id=?",(row["id"],)).fetchone():
+            self.conn.execute("INSERT OR IGNORE INTO learning(word_id) VALUES (?)",(row["id"],))
+            self.conn.execute("UPDATE learning SET correct=correct+?, wrong=wrong+?, streak=CASE WHEN ? THEN streak+1 ELSE 0 END WHERE word_id=?",(int(correct),int(not correct),int(correct),row["id"]))
+            self.conn.commit(); self.update_stats()
+        if correct:
+            self.current_reminder = None
             self.reminder_entry.configure(state="disabled")
-            self.reminder_window.withdraw()
-            if self.reminder_after_id:
-                self.root.after_cancel(self.reminder_after_id)
-            self.reminder_after_id = self.root.after(60_000, self._resume_reminder)
+            self.answer_button.configure(state="disabled")
+            self.animate_success(0)
         else:
-            self.reminder_feedback.config(text="Chưa đúng, thử lại nhé.", foreground="#b91c1c")
-            self.reminder_entry.selection_range(0, "end")
-            self.reminder_entry.focus_set()
+            self.reminder_feedback.config(text="Chưa đúng, thử lại!", foreground="#b91c1c")
+            self.reminder_entry.selection_range(0,"end")
+
+    def animate_success(self, frame):
+        c = self.fireworks
+        if frame == 0: c.place(relx=0,rely=0,relwidth=1,relheight=1)
+        c.delete("all")
+        w,h = self.reminder_window.winfo_width(),self.reminder_window.winfo_height()
+        colors = ["#ffd166","#ff7096","#64dfdf","#a7f3a0","#ffffff"]
+        for j,(cx,cy) in enumerate(((w*.25,h*.32),(w*.75,h*.34),(w*.5,h*.72))):
+            for i in range(16):
+                a = i*math.tau/16+j*.4; r=4+frame*2.5
+                x=cx+math.cos(a)*r; y=cy+math.sin(a)*r+frame*.25
+                c.create_oval(x-2,y-2,x+2,y+2,fill=colors[(i+j)%5],outline="")
+        c.create_text(w/2,h/2,text="Chính xác!",fill="white",font=("Segoe UI",16,"bold"))
+        if frame < 20: self.reminder_after_id = self.root.after(45,lambda: self.animate_success(frame+1))
+        else:
+            c.place_forget(); self.reminder_window.withdraw()
+            self.reminder_after_id = self.root.after(60000,self._resume_reminder)
 
     def _resume_reminder(self):
         self.reminder_after_id = None
-        if self.reminder_window and self.reminder_window.winfo_exists():
-            self.reminder_entry.configure(state="normal")
-            self.show_random_reminder()
+        self.show_random_reminder()
 
     def stop_reminder(self):
         if self.reminder_after_id:
             self.root.after_cancel(self.reminder_after_id)
             self.reminder_after_id = None
-        if self.reminder_window and self.reminder_window.winfo_exists():
-            self.reminder_window.destroy()
+        if self.reminder_window and self.reminder_window.winfo_exists(): self.reminder_window.destroy()
         self.reminder_window = None
         self.current_reminder = None
 
