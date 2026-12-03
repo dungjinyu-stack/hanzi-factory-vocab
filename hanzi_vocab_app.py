@@ -5,6 +5,7 @@ Windows desktop MVP. Python 3.10+; uses only the standard library.
 Data is stored in vocab.db beside this file.
 """
 import csv
+import json, urllib.request, threading, queue, io, zipfile, time
 import sqlite3
 import random
 import re
@@ -90,10 +91,50 @@ V7_SEED = [('我', 'wǒ', 'Tôi', 'HSK1', 'Giao tiếp', '', '', '', 'ngã'), ('
 
 FIELDS = ("chinese","pinyin","vietnamese","level","category","part_of_speech","example_zh","example_vi","han_viet")
 
+def cloud_download(url):
+    req=urllib.request.Request(url,headers={"User-Agent":"Ruta/8"})
+    with urllib.request.urlopen(req,timeout=45) as response:
+        return response.read(64*1024*1024+1)
+
+def cloud_load():
+    base="https://raw.githubusercontent.com/"
+    last=None
+    for branch in ("main","master"):
+        try:
+            raw=cloud_download(base+"ph0ngp/CVDICT/"+branch+"/CVDICT.u8").decode("utf-8-sig")
+            break
+        except Exception as e: last=e
+    else: raise RuntimeError(str(last))
+    entries={}
+    for line in raw.splitlines():
+        m=re.match(r"^(\S+)\s+(\S+)\s+\[([^]]+)\]\s+/(.*)/\s*$",line)
+        if not m: continue
+        trad,word,py,vi=m.groups()
+        meanings="; ".join(x.strip() for x in vi.split("/") if x.strip())
+        if meanings: entries.setdefault(word,[]).append((py,meanings,trad))
+    if len(entries)<50000: raise ValueError("Nguồn CVDICT không đúng định dạng hoặc thiếu dữ liệu")
+    hsk=json.loads(cloud_download(base+"drkameleon/complete-hsk-vocabulary/main/wordlists/inclusive/old/5.json"))
+    levels={}; pinyins={}
+    for item in hsk:
+        word=item["simplified"]
+        lv=[int(x[4:]) for x in item["level"] if x in ["old-"+str(i) for i in range(1,6)]]
+        if lv: levels[word]=min(lv)
+        forms=item.get("forms",[])
+        if forms: pinyins[word]=forms[0].get("transcriptions",{}).get("pinyin","")
+    if len(levels)<2300: raise ValueError("Danh sách HSK thiếu dữ liệu")
+    hv={}; warning=""
+    try:
+        with zipfile.ZipFile(io.BytesIO(cloud_download("https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip"))) as z:
+            for line in z.read("Unihan_Readings.txt").decode().splitlines():
+                if "\tkVietnamese\t" in line:
+                    code,_,reading=line.split("\t"); hv[chr(int(code[2:],16))]=reading
+    except Exception: warning="; chưa tải được Hán Việt"
+    return entries,levels,pinyins,hv,warning
+
 class VocabApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Ruta V7 | Học tiếng Trung mỗi ngày")
+        self.root.title("Ruta V8 | Học tiếng Trung mỗi ngày")
         self.root.geometry("1220x760")
         self.root.minsize(980, 700)
         self.conn = sqlite3.connect(DB_PATH)
@@ -118,6 +159,9 @@ class VocabApp:
         families = set(tkfont.families(root))
         self.ui_font = next((f for f in ("Inter", "Segoe UI", "Noto Sans", "DejaVu Sans") if f in families), "TkDefaultFont")
         self.zh_font = next((f for f in ("Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "SimHei") if f in families), self.ui_font)
+        self.cloud_data=None
+        self.cloud_queue=queue.Queue()
+        self.cloud_busy=False
         self.build_ui()
         self.apply_theme()
         self.sync_groups()
@@ -236,10 +280,10 @@ class VocabApp:
         ttk.Label(nav,text="Ruta",style="Brand.TLabel").pack(anchor="w",padx=10)
         ttk.Label(nav,text="Học mỗi ngày",style="Nav.TLabel").pack(anchor="w",padx=10,pady=(0,25))
         def browse(): self.level_var.set("Tất cả"); self.category_var.set("Tất cả"); self.refresh(); search.focus_set()
-        for label,cmd in [("Từ điển",browse),("Thêm từ mới",self.add_word),("Tạo nhóm riêng",self.create_group),("Quản lý nhóm",self.manage_groups),("Nhập dữ liệu CSV",self.import_csv),("Xuất dữ liệu CSV",self.export_csv)]:
+        for label,cmd in [("Từ điển",browse),("Ruta Cloud",self.open_cloud),("Thêm từ mới",self.add_word),("Tạo nhóm riêng",self.create_group),("Quản lý nhóm",self.manage_groups),("Nhập dữ liệu CSV",self.import_csv),("Xuất dữ liệu CSV",self.export_csv)]:
             ttk.Button(nav,text=label,style="Nav.TButton",command=cmd).pack(fill="x",pady=3)
         ttk.Button(nav,text="Cài đặt giao diện",style="Nav.TButton",command=self.open_settings).pack(side="bottom",fill="x",pady=5)
-        ttk.Label(nav,text="RUTA  /  V7",style="Nav.TLabel").pack(side="bottom",anchor="w",padx=10)
+        ttk.Label(nav,text="RUTA  /  V8",style="Nav.TLabel").pack(side="bottom",anchor="w",padx=10)
         page=ttk.Frame(self.root,style="Page.TFrame",padding=18); page.pack(side="left",fill="both",expand=True)
         ttk.Label(page,text="Thư viện từ vựng",style="Title.TLabel").pack(anchor="w")
         ttk.Label(page,text="Tra cứu, tạo nhóm và ghi nhớ tiếng Trung theo cách của bạn.",style="Subtitle.TLabel").pack(anchor="w",pady=(3,14))
@@ -274,6 +318,83 @@ class VocabApp:
         for label,cmd in [("Phát âm",self.speak_selected),("+ Thêm vào nhóm",self.add_to_group),("Bỏ khỏi nhóm",self.remove_from_group),("Sửa",self.edit_selected),("Xóa",self.delete_selected)]:
             ttk.Button(actions,text=label,command=cmd).pack(side="left",padx=(0,4))
         self.status=ttk.Label(page,style="Subtitle.TLabel"); self.status.pack(anchor="w",pady=(7,0))
+
+    def open_cloud(self):
+        if getattr(self,"cloud_win",None) and self.cloud_win.winfo_exists():
+            self.cloud_win.lift(); return
+        win=self.cloud_win=tk.Toplevel(self.root); win.title("Ruta Cloud – Từ điển online"); win.geometry("850x580")
+        bar=ttk.Frame(win,padding=10); bar.pack(fill="x")
+        self.cloud_query=tk.StringVar(); self.cloud_level=tk.StringVar(value="Tất cả")
+        ent=ttk.Entry(bar,textvariable=self.cloud_query); ent.pack(side="left",fill="x",expand=True)
+        ttk.Combobox(bar,textvariable=self.cloud_level,values=["Tất cả"]+[f"HSK{i}" for i in range(1,6)],state="readonly",width=9).pack(side="left")
+        ttk.Button(bar,text="Tìm",command=self.cloud_search).pack(side="left")
+        ttk.Button(bar,text="Cập nhật online",command=self.cloud_sync).pack(side="left")
+        ent.bind("<Return>",lambda e:self.cloud_search())
+        self.cloud_status=ttk.Label(win,text="Tải nguồn dữ liệu vào RAM, không ghi toàn bộ xuống máy."); self.cloud_status.pack(anchor="w",padx=10)
+        frame=ttk.Frame(win); frame.pack(fill="both",expand=True,padx=10,pady=8)
+        self.cloud_tree=ttk.Treeview(frame,columns=("zh","py","hv","vi","level"),show="headings")
+        for k,label,w in zip(("zh","py","hv","vi","level"),("中文","Pinyin","Hán Việt (gợi ý)","Tiếng Việt","HSK"),(90,120,140,350,60)):
+            self.cloud_tree.heading(k,text=label); self.cloud_tree.column(k,width=w)
+        sc=ttk.Scrollbar(frame,command=self.cloud_tree.yview); self.cloud_tree.configure(yscrollcommand=sc.set); sc.pack(side="right",fill="y"); self.cloud_tree.pack(fill="both",expand=True)
+        self.cloud_detail=ttk.Label(win,wraplength=800,justify="left"); self.cloud_detail.pack(fill="x",padx=10)
+        self.cloud_tree.bind("<<TreeviewSelect>>",lambda e:self.cloud_show())
+        ttk.Button(win,text="Lưu từ đã chọn vào thư viện / nhóm riêng",command=self.cloud_save).pack(pady=8)
+        ttk.Label(win,text="Nguồn: CVDICT (Phong Phan, CC BY-SA 4.0); Complete HSK Vocabulary (MIT); Unicode Unihan.",wraplength=800).pack(pady=4)
+        if self.cloud_data is None: self.cloud_sync()
+        else: self.cloud_search()
+
+    def cloud_sync(self):
+        if self.cloud_busy: return
+        self.cloud_busy=True; self.cloud_status.config(text="Đang tải dữ liệu online…")
+        def worker():
+            try: self.cloud_queue.put((True,cloud_load()))
+            except Exception as e: self.cloud_queue.put((False,str(e)))
+        threading.Thread(target=worker,daemon=True).start(); self.root.after(150,self.cloud_poll)
+
+    def cloud_poll(self):
+        try: ok,result=self.cloud_queue.get_nowait()
+        except queue.Empty: self.root.after(150,self.cloud_poll); return
+        self.cloud_busy=False
+        if ok: self.cloud_data=result
+        if not getattr(self,"cloud_win",None) or not self.cloud_win.winfo_exists(): return
+        if ok: self.cloud_search()
+        else: self.cloud_status.config(text="Không tải được: "+result)
+
+    def cloud_rows(self,word):
+        entries,levels,pinyins,hv,_=self.cloud_data
+        for py,vi,trad in entries.get(word,[]):
+            reading=" ".join(hv.get(c,"?") for c in trad)
+            yield (word,pinyins.get(word) or py,reading,vi,"HSK"+str(levels[word]) if word in levels else "Từ điển online")
+
+    def cloud_search(self):
+        if not self.cloud_data: return
+        entries,levels,_,_,warning=self.cloud_data; q=self.cloud_query.get().strip().casefold(); lv=self.cloud_level.get()
+        self.cloud_tree.delete(*self.cloud_tree.get_children()); self.cloud_detail.config(text="")
+        count=0
+        words=entries if lv=="Tất cả" else (w for w in levels if "HSK"+str(levels[w])==lv)
+        for word in words:
+            for row in self.cloud_rows(word):
+                if q and not any(q in str(x).casefold() for x in row): continue
+                self.cloud_tree.insert("","end",values=row); count+=1
+                if count>=500: break
+            if count>=500: break
+        self.cloud_status.config(text=f"{len(entries):,} chữ/cụm từ trong RAM · {len(levels):,} mục HSK nguồn · {count} kết quả (tối đa 500)"+warning)
+
+    def cloud_show(self):
+        sel=self.cloud_tree.selection()
+        if sel: self.cloud_detail.config(text=" | ".join(map(str,self.cloud_tree.item(sel[0],"values"))))
+
+    def cloud_save(self):
+        sel=self.cloud_tree.selection()
+        if not sel: return
+        word,py,hv,vi,level=self.cloud_tree.item(sel[0],"values")
+        existing=self.conn.execute("SELECT id FROM vocab WHERE chinese=? ORDER BY id LIMIT 1",(word,)).fetchone()
+        if existing: ident=existing[0]
+        else:
+            cur=self.conn.execute("INSERT INTO vocab(chinese,pinyin,vietnamese,level,category,han_viet,notes) VALUES (?,?,?,?,?,?,?)",(word,py,vi,level,"Ruta Cloud",hv,"CVDICT CC BY-SA 4.0; Hán Việt tự ghép từ Unihan")); ident=cur.lastrowid
+        self.conn.commit(); self.refresh()
+        if self.tree.exists(str(ident)): self.tree.selection_set(str(ident))
+        messagebox.showinfo("Ruta Cloud","Đã lưu từ vào thư viện. Có thể thêm vào nhóm riêng trong thư viện.",parent=self.cloud_win)
 
     def group_options(self):
         return ["Tất cả"]+[f"HSK{i}" for i in range(1,10)]+["HSK7–9","Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép","QC/QA","Giao tiếp công xưởng"]+["Riêng: "+r[0] for r in self.conn.execute("SELECT name FROM custom_groups ORDER BY name")]
@@ -552,6 +673,15 @@ class VocabApp:
             sql += " AND vocab.id IN (SELECT word_id FROM group_words JOIN custom_groups ON custom_groups.id=group_id WHERE name=?)"; args=(group[7:],)
         elif group == "HSK7–9": sql += " AND level IN ('HSK7','HSK8','HSK9','HSK7–9')"
         elif group != "Tất cả": sql += " AND level=?"; args = (group,)
+        if self.cloud_data and group in [f"HSK{i}" for i in range(1,6)]:
+            entries,levels,_,_,_=self.cloud_data
+            pool=[w for w,l in levels.items() if f"HSK{l}"==group and w in entries]
+            if pool:
+                word=random.choice(pool)
+                row=next(self.cloud_rows(word))
+                existing=self.conn.execute("SELECT id FROM vocab WHERE chinese=? AND level=?",(word,group)).fetchone()
+                if not existing:
+                    self.conn.execute("INSERT OR IGNORE INTO vocab(chinese,pinyin,vietnamese,level,category,han_viet,notes) VALUES (?,?,?,?,?,?,?)",(row[0],row[1],row[3],group,"Ruta Cloud",row[2],"CVDICT CC BY-SA 4.0")); self.conn.commit()
         rows = self.conn.execute(sql,args).fetchall()
         self.current_reminder = None
         self.reminder_answer.set("")
