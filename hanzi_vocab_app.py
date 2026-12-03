@@ -113,15 +113,21 @@ def cloud_load():
         meanings="; ".join(x.strip() for x in vi.split("/") if x.strip())
         if meanings: entries.setdefault(word,[]).append((py,meanings,trad))
     if len(entries)<50000: raise ValueError("Nguồn CVDICT không đúng định dạng hoặc thiếu dữ liệu")
-    hsk=json.loads(cloud_download(base+"drkameleon/complete-hsk-vocabulary/main/wordlists/inclusive/old/5.json"))
     levels={}; pinyins={}
-    for item in hsk:
-        word=item["simplified"]
-        lv=[int(x[4:]) for x in item["level"] if x in ["old-"+str(i) for i in range(1,6)]]
-        if lv: levels[word]=min(lv)
-        forms=item.get("forms",[])
-        if forms: pinyins[word]=forms[0].get("transcriptions",{}).get("pinyin","")
-    if len(levels)<2300: raise ValueError("Danh sách HSK thiếu dữ liệu")
+    # Use the level-specific files, not an assumed metadata key.
+    for n in range(1,6):
+        url=base+f"drkameleon/complete-hsk-vocabulary/main/wordlists/inclusive/old/{n}.json"
+        hsk=json.loads(cloud_download(url))
+        if not isinstance(hsk,list): raise ValueError(f"HSK{n}: định dạng JSON không hợp lệ")
+        for item in hsk:
+            word=item.get("simplified")
+            if not isinstance(word,str) or not word: continue
+            levels.setdefault(word,n)
+            forms=item.get("forms") or []
+            if forms:
+                py=(forms[0].get("transcriptions") or {}).get("pinyin", "")
+                if isinstance(py,str) and py: pinyins.setdefault(word,py)
+    if len(levels)<2300: raise ValueError(f"Danh sách HSK thiếu dữ liệu: {len(levels)} mục")
     hv={}; warning=""
     try:
         with zipfile.ZipFile(io.BytesIO(cloud_download("https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip"))) as z:
@@ -134,7 +140,7 @@ def cloud_load():
 class VocabApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Ruta V8 | Học tiếng Trung mỗi ngày")
+        self.root.title("Ruta V8.1 | Học tiếng Trung mỗi ngày")
         self.root.geometry("1220x760")
         self.root.minsize(980, 700)
         self.conn = sqlite3.connect(DB_PATH)
@@ -326,7 +332,7 @@ class VocabApp:
         bar=ttk.Frame(win,padding=10); bar.pack(fill="x")
         self.cloud_query=tk.StringVar(); self.cloud_level=tk.StringVar(value="Tất cả")
         ent=ttk.Entry(bar,textvariable=self.cloud_query); ent.pack(side="left",fill="x",expand=True)
-        ttk.Combobox(bar,textvariable=self.cloud_level,values=["Tất cả"]+[f"HSK{i}" for i in range(1,6)],state="readonly",width=9).pack(side="left")
+        level_box=ttk.Combobox(bar,textvariable=self.cloud_level,values=["Tất cả"]+[f"HSK{i}" for i in range(1,6)],state="readonly",width=9); level_box.pack(side="left"); level_box.bind("<<ComboboxSelected>>",lambda e:self.cloud_search())
         ttk.Button(bar,text="Tìm",command=self.cloud_search).pack(side="left")
         ttk.Button(bar,text="Cập nhật online",command=self.cloud_sync).pack(side="left")
         ent.bind("<Return>",lambda e:self.cloud_search())
@@ -376,9 +382,9 @@ class VocabApp:
             for row in self.cloud_rows(word):
                 if q and not any(q in str(x).casefold() for x in row): continue
                 self.cloud_tree.insert("","end",values=row); count+=1
-                if count>=500: break
-            if count>=500: break
-        self.cloud_status.config(text=f"{len(entries):,} chữ/cụm từ trong RAM · {len(levels):,} mục HSK nguồn · {count} kết quả (tối đa 500)"+warning)
+                if count>=500 and lv=="Tất cả": break
+            if count>=500 and lv=="Tất cả": break
+        self.cloud_status.config(text=f"{len(entries):,} chữ/cụm từ trong RAM · {len(levels):,} mục HSK nguồn · {count} kết quả hiển thị"+warning)
 
     def cloud_show(self):
         sel=self.cloud_tree.selection()
