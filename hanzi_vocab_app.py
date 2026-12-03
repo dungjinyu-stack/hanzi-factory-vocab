@@ -10,6 +10,8 @@ import random
 import re
 import sys
 import math
+import subprocess
+from tkinter import simpledialog
 import unicodedata
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -79,23 +81,34 @@ SEED = [
     ("DPPM","DPPM","Số lỗi trên một triệu sản phẩm","Chuyên ngành","Kiểm hàng","Viết tắt","我们需要降低DPPM。","Chúng ta cần giảm DPPM."),
 ]
 
+EXTRA_SEED = [('复判', 'fùpàn', 'Phán định lại', 'QC/QA', 'Kỹ thuật', '', '', ''), ('限度样', 'xiàndùyàng', 'Mẫu giới hạn', 'QC/QA', 'Kỹ thuật', '', '', ''), ('校准', 'jiàozhǔn', 'Hiệu chuẩn', 'QC/QA', 'Kỹ thuật', '', '', ''), ('标准光源箱', 'biāozhǔn guāngyuánxiāng', 'Tủ đèn tiêu chuẩn', 'QC/QA', 'Kỹ thuật', '', '', ''), ('纠正措施', 'jiūzhèng cuòshī', 'Biện pháp khắc phục', 'QC/QA', 'Kỹ thuật', '', '', ''), ('追溯', 'zhuīsù', 'Truy xuất nguồn gốc', 'QC/QA', 'Kỹ thuật', '', '', ''), ('检验报告', 'jiǎnyàn bàogào', 'Báo cáo kiểm nghiệm', 'QC/QA', 'Kỹ thuật', '', '', ''), ('外观检查', 'wàiguān jiǎnchá', 'Kiểm tra ngoại quan', 'QC/QA', 'Kỹ thuật', '', '', ''), ('拉力测试', 'lālì cèshì', 'Thử lực kéo', 'QC/QA', 'Kỹ thuật', '', '', ''), ('公差', 'gōngchā', 'Dung sai', 'QC/QA', 'Kỹ thuật', '', '', ''), ('针车', 'zhēnchē', 'Máy may', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('打枣', 'dǎzǎo', 'May bọ; đính bọ', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('织带', 'zhīdài', 'Dây đai dệt', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('拉链', 'lāliàn', 'Khóa kéo; dây kéo', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('缝份', 'fèngfèn', 'Chừa đường may', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('经纱', 'jīngshā', 'Sợi dọc', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('纬纱', 'wěishā', 'Sợi ngang', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('色差', 'sèchā', 'Lệch màu; chênh lệch màu', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('漏针', 'lòuzhēn', 'Thiếu mũi may', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('包边', 'bāobiān', 'Viền mép; bọc viền', 'Xưởng may', 'Kỹ thuật', '', '', ''), ('鞋楦', 'xiéxuàn', 'Khuôn giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('鞋垫', 'xiédiàn', 'Lót giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('外底', 'wàidǐ', 'Đế ngoài', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('中底', 'zhōngdǐ', 'Đế giữa', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('刷胶', 'shuājiāo', 'Quét keo', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('溢胶', 'yìjiāo', 'Tràn keo; lem keo', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('定型', 'dìngxíng', 'Định hình', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('鞋带', 'xiédài', 'Dây giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('鞋舌', 'xiéshé', 'Lưỡi gà giày', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('开胶', 'kāijiāo', 'Hở keo; bong keo', 'Xưởng giày', 'Kỹ thuật', '', '', ''), ('炼钢', 'liàngāng', 'Luyện thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('连铸', 'liánzhù', 'Đúc liên tục', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('钢坯', 'gāngpī', 'Phôi thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('热轧', 'rèzhá', 'Cán nóng', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('冷轧', 'lěngzhá', 'Cán nguội', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('退火', 'tuìhuǒ', 'Ủ nhiệt', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('淬火', 'cuìhuǒ', 'Tôi thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('回火', 'huíhuǒ', 'Ram thép', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('屈服强度', 'qūfú qiángdù', 'Giới hạn chảy', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('抗拉强度', 'kànglā qiángdù', 'Độ bền kéo', 'Xưởng thép', 'Kỹ thuật', '', '', ''), ('加班', 'jiābān', 'Tăng ca', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('交接班', 'jiāojiēbān', 'Bàn giao ca', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('主管', 'zhǔguǎn', 'Chủ quản; quản lý', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('仓库', 'cāngkù', 'Kho hàng', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('通知', 'tōngzhī', 'Thông báo', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('确认', 'quèrèn', 'Xác nhận', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('协调', 'xiétiáo', 'Điều phối; phối hợp', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('进度', 'jìndù', 'Tiến độ', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('欠料', 'qiànliào', 'Thiếu nguyên liệu', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('停产', 'tíngchǎn', 'Ngừng sản xuất', 'Giao tiếp công xưởng', 'Giao tiếp', '', '', ''), ('高周波', 'gāozhōubō', 'Cao tần; sóng cao tần', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('熔接', 'róngjiē', 'Hàn nóng chảy', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('假贴', 'jiǎtiē', 'Dán giả; dán không chắc', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('模痕', 'móhén', 'Vết khuôn', 'Chuyên ngành', 'Kỹ thuật', '', '', ''), ('褶皱', 'zhězhòu', 'Nếp nhăn', 'Chuyên ngành', 'Kỹ thuật', '', '', '')]
+
 FIELDS = ("chinese","pinyin","vietnamese","level","category","part_of_speech","example_zh","example_vi")
 
 class VocabApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("汉语词汇库 | Thư viện từ vựng tiếng Trung")
+        self.root.title("汉语词汇库 V4 | Thư viện từ vựng tiếng Trung")
         self.root.geometry("1220x760")
         self.root.minsize(980, 620)
         self.conn = sqlite3.connect(DB_PATH)
         self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys=ON")
         self.init_db()
+        self.conn.executescript("""CREATE TABLE IF NOT EXISTS custom_groups(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL);
+        CREATE TABLE IF NOT EXISTS group_words(group_id INTEGER REFERENCES custom_groups(id) ON DELETE CASCADE, word_id INTEGER REFERENCES vocab(id) ON DELETE CASCADE, PRIMARY KEY(group_id,word_id));
+        CREATE INDEX IF NOT EXISTS vocab_chinese_idx ON vocab(chinese);
+        """)
         self.conn.execute("CREATE TABLE IF NOT EXISTS learning (word_id INTEGER PRIMARY KEY, correct INTEGER DEFAULT 0, wrong INTEGER DEFAULT 0, streak INTEGER DEFAULT 0)")
         self.conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+        if not self.conn.execute("SELECT 1 FROM settings WHERE key='v4_seed'").fetchone():
+            self.conn.executemany("INSERT OR IGNORE INTO vocab(chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi) SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM vocab WHERE chinese=? AND level=?)",[r+(r[0],r[3]) for r in EXTRA_SEED])
+            self.conn.execute("INSERT INTO settings VALUES ('v4_seed','1')")
         self.conn.commit()
         saved = self.conn.execute("SELECT value FROM settings WHERE key='group'").fetchone()
         self.reminder_group = tk.StringVar(value=saved[0] if saved else "Tất cả")
         self.build_ui()
+        self.sync_groups()
         self.refresh()
         self.reminder_window = None
         self.reminder_after_id = None
@@ -150,7 +163,7 @@ class VocabApp:
         ttk.Label(toolbar, text="Cấp độ").pack(side="left")
         self.level_var = tk.StringVar(value="Tất cả")
         levels = ["Tất cả","HSK1","HSK2","HSK3","HSK4","HSK5","HSK6","HSK7","HSK8","HSK9","Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép"]
-        level_box = ttk.Combobox(toolbar, textvariable=self.level_var, values=levels, state="readonly", width=14)
+        level_box = self.level_box = ttk.Combobox(toolbar, textvariable=self.level_var, values=levels, state="readonly", width=14)
         level_box.pack(side="left", padx=6)
         level_box.bind("<<ComboboxSelected>>", lambda e: self.refresh())
         ttk.Label(toolbar, text="Nhóm").pack(side="left", padx=(8,0))
@@ -168,12 +181,18 @@ class VocabApp:
         study = ttk.Frame(self.root, padding=(14,0,14,8))
         study.pack(fill="x")
         ttk.Label(study, text="Nhóm nhắc nhớ:").pack(side="left")
-        group = ttk.Combobox(study, textvariable=self.reminder_group, values=levels, state="readonly", width=15)
+        group = self.main_group_box = ttk.Combobox(study, textvariable=self.reminder_group, values=levels, state="readonly", width=15)
         group.pack(side="left", padx=6)
         group.bind("<<ComboboxSelected>>", self.change_group)
         self.study_stats = ttk.Label(study)
         self.study_stats.pack(side="left", padx=12)
         self.update_stats()
+        custom = ttk.Frame(self.root,padding=(14,0,14,8)); custom.pack(fill="x")
+        ttk.Button(custom,text="＋ Tạo nhóm riêng",command=self.create_group).pack(side="left",padx=3)
+        ttk.Button(custom,text="Thêm từ vào nhóm",command=self.add_to_group).pack(side="left",padx=3)
+        ttk.Button(custom,text="Bỏ từ khỏi nhóm",command=self.remove_from_group).pack(side="left",padx=3)
+        ttk.Button(custom,text="Quản lý nhóm",command=self.manage_groups).pack(side="left",padx=3)
+        ttk.Button(custom,text="🔊 Phát âm",command=self.speak_selected).pack(side="left",padx=3)
         main = ttk.Frame(self.root, padding=(14,0,14,10))
         main.pack(fill="both", expand=True)
         columns = ("chinese","pinyin","vietnamese","level","category")
@@ -205,6 +224,81 @@ class VocabApp:
         ttk.Button(actions, text="Sửa từ đang chọn", command=self.edit_selected).pack(side="right", padx=4)
         ttk.Button(actions, text="Xóa từ đang chọn", command=self.delete_selected).pack(side="right", padx=4)
 
+    def group_options(self):
+        return ["Tất cả"]+[f"HSK{i}" for i in range(1,10)]+["HSK7–9","Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép","QC/QA","Giao tiếp công xưởng"]+["Riêng: "+r[0] for r in self.conn.execute("SELECT name FROM custom_groups ORDER BY name")]
+
+    def sync_groups(self):
+        options=self.group_options()
+        for box in (self.level_box,self.main_group_box,getattr(self,"popup_group_box",None)):
+            if box is not None and box.winfo_exists(): box.configure(values=options)
+        for var in (self.level_var,self.reminder_group):
+            if var.get() not in options: var.set("Tất cả")
+
+    def create_group(self):
+        name=simpledialog.askstring("Nhóm riêng","Tên nhóm từ vựng:",parent=self.root)
+        if not name or not name.strip(): return None
+        name=name.strip()
+        self.conn.execute("INSERT OR IGNORE INTO custom_groups(name) VALUES (?)",(name,)); self.conn.commit(); self.sync_groups()
+        return self.conn.execute("SELECT id FROM custom_groups WHERE name=?",(name,)).fetchone()[0]
+
+    def add_to_group(self):
+        ident=self.selected_id()
+        if ident is None: return
+        win=tk.Toplevel(self.root); win.title("Thêm vào nhóm riêng"); win.transient(self.root); win.grab_set()
+        names=[r[0] for r in self.conn.execute("SELECT name FROM custom_groups ORDER BY name")]
+        var=tk.StringVar(value=names[0] if names else "")
+        box=ttk.Combobox(win,textvariable=var,values=names,state="readonly",width=35); box.pack(padx=15,pady=12)
+        def new():
+            gid=self.create_group()
+            if gid:
+                name=self.conn.execute("SELECT name FROM custom_groups WHERE id=?",(gid,)).fetchone()[0]; box.configure(values=[r[0] for r in self.conn.execute("SELECT name FROM custom_groups ORDER BY name")]); var.set(name)
+        def save():
+            r=self.conn.execute("SELECT id FROM custom_groups WHERE name=?",(var.get(),)).fetchone()
+            if not r: return
+            self.conn.execute("INSERT OR IGNORE INTO group_words VALUES (?,?)",(r[0],ident)); self.conn.commit(); win.destroy(); self.refresh()
+        ttk.Button(win,text="Tạo nhóm mới",command=new).pack(pady=4)
+        ttk.Button(win,text="Thêm vào nhóm",command=save).pack(pady=8)
+
+    def remove_from_group(self):
+        ident=self.selected_id(); group=self.level_var.get()
+        if ident is None or not group.startswith("Riêng: "):
+            messagebox.showinfo("Nhóm riêng","Chọn nhóm riêng ở ô Cấp độ, rồi chọn từ cần bỏ."); return
+        self.conn.execute("DELETE FROM group_words WHERE word_id=? AND group_id=(SELECT id FROM custom_groups WHERE name=?)",(ident,group[7:])); self.conn.commit(); self.refresh()
+
+    def manage_groups(self):
+        win=tk.Toplevel(self.root); win.title("Quản lý nhóm riêng")
+        var=tk.StringVar(); box=ttk.Combobox(win,textvariable=var,state="readonly",width=35); box.pack(padx=15,pady=10)
+        def reload(): box.configure(values=[r[0] for r in self.conn.execute("SELECT name FROM custom_groups ORDER BY name")]); var.set("")
+        def rename():
+            old=var.get(); name=simpledialog.askstring("Đổi tên","Tên mới:",parent=win)
+            if not old or not name or not name.strip(): return
+            try:
+                self.conn.execute("UPDATE custom_groups SET name=? WHERE name=?",(name.strip(),old)); self.conn.commit()
+            except sqlite3.IntegrityError: messagebox.showerror("Trùng tên","Tên đã tồn tại",parent=win); return
+            for v in (self.level_var,self.reminder_group):
+                if v.get()=="Riêng: "+old: v.set("Riêng: "+name.strip())
+            self.sync_groups(); self.change_group(); self.refresh(); reload()
+        def delete():
+            if var.get() and messagebox.askyesno("Xóa nhóm","Chỉ xóa nhóm, không xóa từ gốc?",parent=win):
+                self.conn.execute("DELETE FROM custom_groups WHERE name=?",(var.get(),)); self.conn.commit(); self.sync_groups(); self.change_group(); self.refresh(); reload()
+        ttk.Button(win,text="Đổi tên",command=rename).pack(pady=4); ttk.Button(win,text="Xóa nhóm",command=delete).pack(pady=4); reload()
+
+    def speak_selected(self):
+        ident=self.selected_id()
+        if ident is None: return
+        word=self.conn.execute("SELECT chinese FROM vocab WHERE id=?",(ident,)).fetchone()[0]
+        if sys.platform != "win32": messagebox.showinfo("Phát âm","Tính năng dùng giọng tiếng Trung của Windows."); return
+        import base64
+        script="Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $v=$s.GetInstalledVoices() | Where-Object {$_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh-*'} | Select-Object -First 1; if (!$v) {exit 2}; $s.SelectVoice($v.VoiceInfo.Name); $s.Speak('"+word.replace("'","''")+"')"
+        try:
+            proc=subprocess.Popen(["powershell.exe","-NoProfile","-EncodedCommand",base64.b64encode(script.encode("utf-16le")).decode()],creationflags=0x08000000)
+            def poll():
+                code=proc.poll()
+                if code is None: self.root.after(200,poll)
+                elif code!=0: messagebox.showinfo("Phát âm","Cần cài giọng tiếng Trung hỗ trợ SAPI trong Windows Settings > Time & language > Speech.")
+            self.root.after(200,poll)
+        except OSError as e: messagebox.showerror("Phát âm",str(e))
+
     def refresh(self):
         for item in self.tree.get_children(): self.tree.delete(item)
         q = self.search_var.get().strip()
@@ -216,7 +310,11 @@ class VocabApp:
             sql += " AND (chinese LIKE ? OR pinyin LIKE ? OR vietnamese LIKE ? OR example_zh LIKE ? OR example_vi LIKE ?)"
             args += [f"%{q}%"]*5
         if level != "Tất cả":
-            if level == "Chuyên ngành":
+            if level.startswith("Riêng: "):
+                sql += " AND id IN (SELECT word_id FROM group_words JOIN custom_groups ON custom_groups.id=group_id WHERE name=?)"; args.append(level[7:])
+            elif level == "HSK7–9":
+                sql += " AND level IN ('HSK7','HSK8','HSK9','HSK7–9')"
+            elif level == "Chuyên ngành":
                 sql += " AND level='Chuyên ngành'"
             elif level.startswith("Xưởng "):
                 sql += " AND level=?"; args.append(level)
@@ -275,8 +373,8 @@ class VocabApp:
         frame.columnconfigure(1,weight=1)
         def save():
             data={k:v.get().strip() for k,v in vars.items()}
-            if not data["chinese"] or not data["vietnamese"]:
-                messagebox.showwarning("Thiếu dữ liệu","Cần nhập chữ Trung và nghĩa tiếng Việt.",parent=win); return
+            if not data["chinese"] or not data["vietnamese"] or not data["pinyin"]:
+                messagebox.showwarning("Thiếu dữ liệu","Cần nhập chữ Trung, pinyin và nghĩa tiếng Việt.",parent=win); return
             try:
                 if row:
                     self.conn.execute("""UPDATE vocab SET chinese=?,pinyin=?,vietnamese=?,level=?,category=?,part_of_speech=?,example_zh=?,example_vi=?,notes=? WHERE id=?""",
@@ -329,6 +427,8 @@ class VocabApp:
                 for item in reader:
                     vals=[item.get(k,"").strip() for k in FIELDS]
                     if not vals[0] or not vals[2]: skipped+=1; continue
+                    vals[3]=vals[3] or "Chuyên ngành"; vals[4]=vals[4] or "Khác"
+                    if self.conn.execute("SELECT 1 FROM vocab WHERE chinese=? AND pinyin=? AND vietnamese=?",tuple(vals[:3])).fetchone(): skipped+=1; continue
                     try:
                         self.conn.execute("""INSERT INTO vocab (chinese,pinyin,vietnamese,level,category,part_of_speech,example_zh,example_vi,notes) VALUES (?,?,?,?,?,?,?,?,?)""",
                             tuple(vals)+(item.get("notes","").strip(),))
@@ -371,7 +471,7 @@ class VocabApp:
         outer = ttk.Frame(win, padding=7)
         outer.pack(fill="both", expand=True)
         top = ttk.Frame(outer); top.pack(fill="x")
-        group = ttk.Combobox(top, textvariable=self.reminder_group, values=["Tất cả"]+[f"HSK{i}" for i in range(1,10)]+["Chuyên ngành","Xưởng giày","Xưởng may","Xưởng thép"], state="readonly", width=13)
+        group = self.popup_group_box = ttk.Combobox(top, textvariable=self.reminder_group, values=self.group_options(), state="readonly", width=13)
         group.pack(side="left"); group.bind("<<ComboboxSelected>>", self.change_group)
         ttk.Button(top, text="Tắt", width=5, command=self.stop_reminder).pack(side="right")
         self.reminder_prompt = ttk.Label(outer, font=("Microsoft YaHei UI", 15, "bold"), wraplength=260, justify="center", anchor="center")
@@ -395,7 +495,10 @@ class VocabApp:
         sql = "SELECT vocab.*, COALESCE(learning.streak,0) AS streak, COALESCE(learning.wrong,0) AS wrong FROM vocab LEFT JOIN learning ON vocab.id=learning.word_id WHERE TRIM(chinese)<>'' AND TRIM(vietnamese)<>''"
         group = self.reminder_group.get()
         args = ()
-        if group != "Tất cả": sql += " AND level=?"; args = (group,)
+        if group.startswith("Riêng: "):
+            sql += " AND vocab.id IN (SELECT word_id FROM group_words JOIN custom_groups ON custom_groups.id=group_id WHERE name=?)"; args=(group[7:],)
+        elif group == "HSK7–9": sql += " AND level IN ('HSK7','HSK8','HSK9','HSK7–9')"
+        elif group != "Tất cả": sql += " AND level=?"; args = (group,)
         rows = self.conn.execute(sql,args).fetchall()
         self.current_reminder = None
         self.reminder_answer.set("")
@@ -429,8 +532,8 @@ class VocabApp:
         row = self.current_reminder
         typed = self.normalize_answer(self.reminder_answer.get())
         if not typed: return
-        accepted = [self.normalize_answer(x) for x in re.split(r"[;；]",row["vietnamese"])] if self.reminder_direction == "zh_to_vi" else [self.normalize_answer(row["chinese"])]
-        correct = typed in accepted
+        accepted = [self.normalize_answer(x) for x in re.split(r"[;；,|/\n]",row["vietnamese"])] if self.reminder_direction == "zh_to_vi" else [self.normalize_answer(row["chinese"])]
+        correct = typed in accepted or (self.reminder_direction == "zh_to_vi" and typed == self.normalize_answer(row["vietnamese"]))
         if self.conn.execute("SELECT 1 FROM vocab WHERE id=?",(row["id"],)).fetchone():
             self.conn.execute("INSERT OR IGNORE INTO learning(word_id) VALUES (?)",(row["id"],))
             self.conn.execute("UPDATE learning SET correct=correct+?, wrong=wrong+?, streak=CASE WHEN ? THEN streak+1 ELSE 0 END WHERE word_id=?",(int(correct),int(not correct),int(correct),row["id"]))
